@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -23,9 +24,6 @@ sealed interface FcmTokenResult {
 
 object FcmTokenProvider {
 
-    @Volatile
-    private var lastInitError: String? = null
-
     fun isFirebaseConfigured(context: Context): Boolean = getDiagnostic(context).isFirebaseConfigured
 
     fun getDiagnostic(context: Context): FcmDiagnostic {
@@ -36,10 +34,11 @@ object FcmTokenProvider {
         val hasPlayServices = playStatus == ConnectionResult.SUCCESS
 
         return try {
-            val apps = FirebaseApp.getApps(appContext)
-            val firebaseApp = apps.firstOrNull() ?: FirebaseApp.initializeApp(appContext)
+            val firebaseApp = FirebaseApp.getApps(appContext).firstOrNull()
+                ?: FirebaseApp.initializeApp(appContext)
+                ?: tryInitializeFromPackageResources(appContext)
+
             if (firebaseApp != null) {
-                lastInitError = null
                 val projectId = firebaseApp.options.projectId?.takeIf { it.isNotBlank() }
                 FcmDiagnostic(
                     isFirebaseConfigured = true,
@@ -50,21 +49,57 @@ object FcmTokenProvider {
                     } else null,
                 )
             } else {
+                val pkg = appContext.packageName
+                val appIdRes = appContext.resources.getIdentifier("google_app_id", "string", pkg)
+                val senderRes = appContext.resources.getIdentifier("gcm_defaultSenderId", "string", pkg)
+                val detail = if (appIdRes == 0) {
+                    "Este APK se compiló sin app/google-services.json (falta google_app_id en $pkg)."
+                } else if (senderRes == 0) {
+                    "Falta gcm_defaultSenderId en este APK ($pkg)."
+                } else {
+                    "FirebaseOptions no pudo leerse en $pkg."
+                }
                 FcmDiagnostic(
                     isFirebaseConfigured = false,
                     isPlayServicesAvailable = hasPlayServices,
-                    lastErrorReason = "FirebaseOptions no encontrado en google-services.json",
+                    lastErrorReason = detail,
                 )
             }
         } catch (t: Throwable) {
-            val safeReason = sanitizeError(t)
-            lastInitError = safeReason
             FcmDiagnostic(
                 isFirebaseConfigured = false,
                 isPlayServicesAvailable = hasPlayServices,
-                lastErrorReason = safeReason,
+                lastErrorReason = sanitizeError(t),
             )
         }
+    }
+
+    /**
+     * Fallback lookup directly against `context.packageName` in case resource package resolution
+     * differs from the default `StringResourceValueReader` lookup after repackaging.
+     */
+    private fun tryInitializeFromPackageResources(context: Context): FirebaseApp? {
+        val appId = readStringResource(context, "google_app_id") ?: return null
+        val apiKey = readStringResource(context, "google_api_key") ?: return null
+        val options = FirebaseOptions.Builder()
+            .setApplicationId(appId)
+            .setApiKey(apiKey)
+            .apply {
+                readStringResource(context, "project_id")?.let(::setProjectId)
+                readStringResource(context, "gcm_defaultSenderId")?.let(::setGcmSenderId)
+                readStringResource(context, "google_storage_bucket")?.let(::setStorageBucket)
+                readStringResource(context, "firebase_database_url")?.let(::setDatabaseUrl)
+            }
+            .build()
+        return FirebaseApp.initializeApp(context, options)
+    }
+
+    private fun readStringResource(context: Context, name: String): String? {
+        val resId = context.resources.getIdentifier(name, "string", context.packageName)
+        if (resId == 0) return null
+        return runCatching { context.resources.getString(resId) }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
     }
 
     suspend fun fetchToken(context: Context): FcmTokenResult {
