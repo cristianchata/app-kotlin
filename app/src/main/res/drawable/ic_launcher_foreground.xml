@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bold courier location pin with forward route bolt silhouette inside safe zone -->
+    <group
+        android:scaleX="0.62"
+        android:scaleY="0.62"
+        android:translateX="20.52"
+        android:translateY="20.52">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M54,10C34.1,10 18,26.1 18,46C18,71.4 54,98 54,98C54,98 90,71.4 90,46C90,26.1 73.9,10 54,10Z" />
+        <path
+            android:fillColor="#065F46"
+            android:pathData="M54,27C64.5,27 73,35.5 73,46C73,56.5 64.5,65 54,65C43.5,65 35,56.5 35,46C35,35.5 43.5,27 54,27Z" />
+        <path
+            android:fillColor="#34D399"
+            android:pathData="M45,51L57,36L54.8,44.5H63.5L51.5,58.5L53.7,51H45Z" />
+    </group>
+</vector>

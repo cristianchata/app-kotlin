@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "559074711501",
+    "project_id": "instant-bonbon-432623-a7",
+    "storage_bucket": "instant-bonbon-432623-a7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:559074711501:android:ea166efe7b2ff4e9f99684",
+        "android_client_info": {
+          "package_name": "com.aistudio.taplinkreparto.kmpvzx"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "559074711501-e6b4bqrv0llgf1i63ns7hvahbg9vb3uf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyATEsc8QbBL86kFlvzyjWvyYkiWpu8VBDY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "559074711501-e6b4bqrv0llgf1i63ns7hvahbg9vb3uf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

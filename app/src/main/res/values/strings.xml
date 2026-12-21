@@ -1,0 +1,135 @@
+<resources>
+    <string name="app_name">TapLink Reparto</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_offers_name">Ofertas de viaje</string>
+    <string name="channel_offers_desc">Alertas cuando hay un nuevo viaje disponible para aceptar en la web.</string>
+    <string name="channel_location_name">Ubicación en turno</string>
+    <string name="channel_location_desc">Indica que la app está enviando tu posición GPS privada mientras estás conectado.</string>
+    <string name="location_service_title">Compartiendo ubicación</string>
+    <string name="location_service_body">TapLink Reparto envía tu GPS privado mientras estás conectado.</string>
+    <string name="location_service_stop">Detener GPS</string>
+    <string name="offer_default_title">Viaje disponible</string>
+    <string name="offer_default_body">Toca para revisar la oferta y aceptarla en la web.</string>
+
+    <!-- Login Screen -->
+    <string name="login_badge">CUENTA DE REPARTO</string>
+    <string name="login_title">Inicia sesión para recibir viajes</string>
+    <string name="login_subtitle">Usa tu cuenta aprobada de reparto. Revisarás el precio y aceptarás los viajes en el navegador.</string>
+    <string name="login_email_label">Correo electrónico</string>
+    <string name="login_email_placeholder">repartidor@dominio.org</string>
+    <string name="login_password_label">Contraseña</string>
+    <string name="login_submit">Ingresar</string>
+    <string name="login_submitting">Ingresando…</string>
+    <string name="login_toggle_password_show">Mostrar contraseña</string>
+    <string name="login_toggle_password_hide">Ocultar contraseña</string>
+    <string name="login_server_label">Servidor de reparto</string>
+    <string name="login_server_edit">Configurar servidor</string>
+    <string name="login_server_note">La contraseña no se guarda en el dispositivo. Solo se almacena un token cifrado.</string>
+    <string name="login_fcm_ready">Listo para registrar alertas FCM al ingresar.</string>
+    <string name="login_fcm_pending">Puedes ingresar ahora aunque Firebase aún no esté configurado en este equipo.</string>
+
+    <!-- Validation & Errors -->
+    <string name="error_email_required">Ingresa un correo electrónico válido.</string>
+    <string name="error_password_required">Ingresa tu contraseña.</string>
+    <string name="error_invalid_credentials">Revisa tu correo y contraseña e intenta nuevamente.</string>
+    <string name="error_account_disabled">Tu cuenta aún no está aprobada o está inhabilitada para repartir.</string>
+    <string name="error_session_expired">Tu sesión venció o fue cerrada desde otro dispositivo. Ingresa de nuevo.</string>
+    <string name="error_disconnected_conflict">Tu cuenta se desconectó desde la web. Se detuvo el envío de GPS.</string>
+    <string name="error_rate_limited">Demasiadas solicitudes. Espera %1$d segundos antes de reintentar.</string>
+    <string name="error_network">No hay conexión con el servidor. Verifica tu red e intenta de nuevo.</string>
+    <string name="error_server">Error del servidor (HTTP %1$d). Reintenta en unos momentos.</string>
+    <string name="error_server_with_detail">Error del servidor (HTTP %1$d): %2$s</string>
+    <string name="error_api_not_found">No se encontró la API móvil en este dominio (HTTP 404). Verifica que la ruta /api/v1/sesion esté desplegada.</string>
+    <string name="error_api_method_not_allowed">El servidor rechazó el método HTTP en /api/v1/sesion (HTTP 405). Revisa si hay una redirección o proxy.</string>
+    <string name="error_api_unsupported_media">El servidor rechazó el formato de envío (HTTP 415). Se requiere Content-Type: application/json.</string>
+    <string name="error_api_csrf">El servidor exigió protección web/CSRF en una ruta API (HTTP 419).</string>
+    <string name="error_api_unexpected">Error de respuesta del servidor (HTTP %1$d).</string>
+    <string name="error_api_unexpected_with_detail">Error del servidor (HTTP %1$d): %2$s</string>
+    <string name="error_api_invalid_response">El servidor respondió con un formato inesperado (no es JSON válido). Verifica que la API móvil esté activa.</string>
+    <string name="error_validation_generic">Revisa los datos enviados e intenta nuevamente.</string>
+    <string name="error_invalid_domain">Ingresa un dominio válido sin esquema ni ruta (ej. reparto.taplink.test).</string>
+    <string name="error_open_browser">No se pudo abrir el navegador en este dispositivo.</string>
+
+    <!-- Session Restoring -->
+    <string name="restoring_session">Verificando tu sesión…</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_greeting">Repartidor</string>
+    <string name="dashboard_session_expires">Sesión válida hasta %1$s</string>
+    <string name="dashboard_status_connected">Conectado</string>
+    <string name="dashboard_status_disconnected">Desconectado</string>
+    <string name="dashboard_status_pending_disconnect">Desconexión pendiente</string>
+    <string name="dashboard_status_updating">Actualizando estado…</string>
+    <string name="dashboard_switch_connect">Conectarme</string>
+    <string name="dashboard_switch_disconnect">Desconectarme</string>
+    <string name="dashboard_hero_connected_desc">Puedes recibir alertas de viaje y enviar tu ubicación privada.</string>
+    <string name="dashboard_hero_disconnected_desc">Conéctate para aparecer disponible y recibir ofertas.</string>
+    <string name="dashboard_hero_pending_disconnect_desc">Se detuvo el GPS. Reintentaremos avisar al servidor al recuperar conexión.</string>
+    <string name="dashboard_retry_disconnect">Reintentar desconexión</string>
+    <string name="dashboard_open_web_panel">Abrir panel web</string>
+    <string name="dashboard_refresh_status">Actualizar estado</string>
+    <string name="dashboard_logout">Cerrar sesión</string>
+    <string name="dashboard_logout_confirm_title">¿Cerrar sesión?</string>
+    <string name="dashboard_logout_confirm_body">Se desconectará tu cuenta, se detendrá el envío de GPS y se retirará el registro de alertas de este teléfono.</string>
+    <string name="dashboard_logout_confirm_action">Sí, cerrar sesión</string>
+    <string name="dashboard_cancel">Cancelar</string>
+    <string name="dashboard_logout_pending_banner">No se pudo revocar la sesión en el servidor por falta de red. Reintenta cuando vuelvas a tener señal.</string>
+    <string name="dashboard_retry_logout">Reintentar cierre</string>
+    <string name="dashboard_clear_local_session">Salir solo aquí</string>
+
+    <!-- Offer Alert Banner -->
+    <string name="offer_banner_label">OFERTA DE VIAJE #%1$s</string>
+    <string name="offer_banner_action">Ver en la web</string>
+    <string name="offer_banner_dismiss">Descartar aviso</string>
+
+    <!-- Notifications Card -->
+    <string name="section_permissions_title">Permisos y dispositivo</string>
+    <string name="notif_title">Alertas de ofertas (FCM)</string>
+    <string name="notif_why">Necesitamos enviarte notificaciones para avisarte apenas haya un viaje libre. La aceptación se hace siempre en la web.</string>
+    <string name="notif_status_ready">Activas y registradas</string>
+    <string name="notif_status_permission_denied">Permiso denegado: no recibirás alertas sonoras.</string>
+    <string name="notif_status_permission_needed">Permiso pendiente para mostrar avisos.</string>
+    <string name="notif_status_token_missing">Sin token FCM de Firebase en esta compilación.</string>
+    <string name="notif_status_token_fetch_failed">Firebase está configurado, pero no se pudo obtener el token ahora. Revisa conexión o Google Play Services.</string>
+    <string name="notif_status_unregistered">Permiso concedido, registro pendiente en el servidor.</string>
+    <string name="notif_action_enable">Permitir notificaciones</string>
+    <string name="notif_action_retry_register">Registrar dispositivo</string>
+    <string name="notif_action_unregister">Retirar registro FCM</string>
+    <string name="notif_action_settings">Abrir ajustes</string>
+
+    <!-- Location Card -->
+    <string name="loc_title">Ubicación GPS privada</string>
+    <string name="loc_why">Solo mientras estás conectado enviamos tu última posición para ordenar ofertas por cercanía en la web. Se borra al desconectarte.</string>
+    <string name="loc_status_sending">Enviando ubicación mientras estás conectado</string>
+    <string name="loc_status_paused">En pausa (conéctate para activar)</string>
+    <string name="loc_status_waiting_fix">Esperando primera lectura GPS…</string>
+    <string name="loc_status_permission_needed">Permiso pendiente: no se envía posición al servidor.</string>
+    <string name="loc_status_permission_denied">Permiso denegado: las ofertas no se ordenarán por cercanía.</string>
+    <string name="loc_status_gps_off">Activa la ubicación del teléfono para transmitir tu posición.</string>
+    <string name="loc_status_conflict">Detenido: cuenta desconectada desde la web.</string>
+    <string name="loc_status_error_retry">Sin conexión para enviar GPS. Reintentaremos con una muestra nueva.</string>
+    <string name="loc_status_rejected">Última muestra descartada por validación o reloj del equipo.</string>
+    <string name="loc_action_enable">Permitir ubicación</string>
+    <string name="loc_action_settings">Abrir ajustes</string>
+    <string name="loc_action_device_gps">Activar GPS</string>
+    <string name="loc_last_sent">Último envío: %1$s</string>
+    <string name="loc_last_coords">%1$.5f, %2$.5f</string>
+    <string name="loc_not_sent_yet">Aún sin envíos en este turno</string>
+    <string name="loc_privacy_note">No se envía historial ni se comparte con clientes desde la app.</string>
+
+    <!-- Server Dialog -->
+    <string name="server_dialog_title">Dominio de reparto</string>
+    <string name="server_dialog_body">Indica el dominio HTTPS configurado para TapLink (sin https:// ni rutas). Se usará para la API y para abrir ofertas en el navegador.</string>
+    <string name="server_dialog_field_label">Dominio</string>
+    <string name="server_dialog_save">Guardar</string>
+    <string name="server_dialog_reset">Usar valor por defecto</string>
+    <string name="server_dialog_preview">API: https://%1$s/api/v1</string>
+    <string name="server_dialog_warning_logout">Al cambiar de servidor se cerrará la sesión local actual.</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_brand_logo">Logo de TapLink Reparto</string>
+    <string name="cd_server_settings">Configurar servidor</string>
+    <string name="cd_refresh_status">Actualizar estado de sesión</string>
+    <string name="cd_logout">Cerrar sesión</string>
+</resources>

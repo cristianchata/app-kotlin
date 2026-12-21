@@ -1,0 +1,6 @@
+{
+  "name": "TapLink Reparto",
+  "description": "App móvil para repartidores de restaurantes: sesión, disponibilidad, alertas FCM y envío de ubicación GPS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
