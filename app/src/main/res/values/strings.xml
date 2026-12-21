@@ -137,6 +137,19 @@
     <string name="alarm_action_battery">Batería sin restricciones</string>
     <string name="alarm_action_test">Probar alerta (5 s)</string>
     <string name="alarm_battery_note">En Xiaomi, Samsung o Motorola, pon la batería de esta app en \"Sin restricciones\" para recibir alertas con la pantalla apagada.</string>
+    <string name="alarm_overlay_section_title">Pop-up sobre otras apps y al desbloquear</string>
+    <string name="alarm_toggle_overlay">Mostrar pop-up flotante</string>
+    <string name="alarm_overlay_disclosure">Opcional: muestra una tarjeta flotante al llegar una oferta mientras usas otra app (p. ej., Waze o WhatsApp) o al desbloquear el teléfono. Requiere el permiso \"Mostrar sobre otras apps\".</string>
+    <string name="alarm_overlay_status_ready">Pop-up flotante activo</string>
+    <string name="alarm_overlay_status_permission">Falta permiso \"Mostrar sobre otras apps\"</string>
+    <string name="alarm_action_allow_overlay">Conceder permiso de superposición</string>
+    <string name="alarm_action_test_overlay">Probar pop-up (8 s)</string>
+    <string name="alarm_overlay_test_hint">Durante los 8 s puedes ir al inicio o abrir otra app para ver cómo flota el aviso.</string>
+    <string name="offer_overlay_test_badge">PRUEBA DE POP-UP</string>
+    <string name="offer_overlay_test_title">Nueva oferta flotante</string>
+    <string name="offer_overlay_test_body">Así verás las ofertas al usar otra app o desbloquear el celular. Puedes arrastrar esta tarjeta.</string>
+    <string name="offer_overlay_close_test">Cerrar prueba</string>
+    <string name="offer_overlay_close_cd">Cerrar y silenciar pop-up</string>
 
     <!-- Server Dialog -->
     <string name="server_dialog_title">Dominio de reparto</string>

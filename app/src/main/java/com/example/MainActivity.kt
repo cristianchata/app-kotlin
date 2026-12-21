@@ -45,6 +45,7 @@ import com.example.data.util.DomainValidator
 import com.example.push.NotificationHelper
 import com.example.push.OfferAlertService
 import com.example.push.OfferEventTracker
+import com.example.push.OfferOverlayManager
 import com.example.ui.MainViewModel
 import com.example.ui.ScreenState
 import com.example.ui.components.ServerConfigDialog
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() {
         OfferEventTracker.clearOfferExtras(intent)
         OfferEventTracker.dismissActiveAlert()
         OfferAlertService.stop(this)
+        OfferOverlayManager.dismiss(this)
         NotificationHelper.clearOfferNotifications(this)
 
         lifecycleScope.launch {
@@ -143,6 +145,14 @@ class MainActivity : ComponentActivity() {
 
     fun openBatteryOptimizationSettings() {
         val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        val opened = runCatching { startActivity(intent) }.isSuccess
+        if (!opened) openAppSettings()
+    }
+
+    fun openOverlayPermissionSettings() {
+        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply {
+            data = Uri.fromParts("package", packageName, null)
+        }
         val opened = runCatching { startActivity(intent) }.isSuccess
         if (!opened) openAppSettings()
     }
@@ -246,6 +256,8 @@ private fun TapLinkRoot(
                         canUseFullScreenIntent = uiState.canUseFullScreenIntent,
                         alarmSoundEnabled = uiState.alarmSoundEnabled,
                         strongVibrationEnabled = uiState.strongVibrationEnabled,
+                        overlayEnabled = uiState.overlayEnabled,
+                        canDrawOverlays = uiState.canDrawOverlays,
                         isAlarmRinging = uiState.isAlarmRinging,
                         locationPermission = uiState.locationPermission,
                         isDeviceGpsEnabled = uiState.isDeviceGpsEnabled,
@@ -276,9 +288,17 @@ private fun TapLinkRoot(
                         onWithdrawFcm = { viewModel.withdrawFcmRegistration() },
                         onToggleAlarmSound = { enabled -> viewModel.setAlarmSoundEnabled(enabled) },
                         onToggleStrongVibration = { enabled -> viewModel.setStrongVibrationEnabled(enabled) },
+                        onToggleOverlay = { enabled ->
+                            viewModel.setOverlayEnabled(enabled)
+                            if (enabled && !OfferOverlayManager.canDrawOverlays(activity)) {
+                                activity.openOverlayPermissionSettings()
+                            }
+                        },
+                        onOpenOverlaySettings = { activity.openOverlayPermissionSettings() },
                         onOpenFullScreenSettings = { activity.openFullScreenIntentSettings() },
                         onOpenBatterySettings = { activity.openBatteryOptimizationSettings() },
                         onTestAlert = { viewModel.triggerTestOfferAlert() },
+                        onTestOverlay = { viewModel.triggerTestOverlay() },
                         onSilenceAlert = { viewModel.silenceActiveOfferAlert() },
                         onRequestLocationPermission = {
                             locationLauncher.launch(

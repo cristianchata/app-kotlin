@@ -19,6 +19,7 @@ import com.example.push.FcmTokenProvider
 import com.example.push.NotificationHelper
 import com.example.push.OfferAlertService
 import com.example.push.OfferEventTracker
+import com.example.push.OfferOverlayManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -122,15 +123,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             combine(
                 repo.alarmSoundEnabledFlow,
                 repo.strongVibrationEnabledFlow,
+                repo.overlayEnabledFlow,
                 OfferAlertService.isRinging,
-            ) { soundEnabled, vibrationEnabled, isRinging ->
-                Triple(soundEnabled, vibrationEnabled, isRinging)
-            }.collect { (soundEnabled, vibrationEnabled, isRinging) ->
+            ) { soundEnabled, vibrationEnabled, overlayEnabled, isRinging ->
+                AlarmUiSnapshot(soundEnabled, vibrationEnabled, overlayEnabled, isRinging)
+            }.collect { snap ->
                 _uiState.update { current ->
                     current.copy(
-                        alarmSoundEnabled = soundEnabled,
-                        strongVibrationEnabled = vibrationEnabled,
-                        isAlarmRinging = isRinging,
+                        alarmSoundEnabled = snap.soundEnabled,
+                        strongVibrationEnabled = snap.vibrationEnabled,
+                        overlayEnabled = snap.overlayEnabled,
+                        isAlarmRinging = snap.isRinging,
                     )
                 }
             }
@@ -224,6 +227,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val notifGranted = NotificationHelper.hasNotificationPermission(app)
         val fullScreenAllowed = NotificationHelper.canUseFullScreenIntent(app)
+        val overlayAllowed = OfferOverlayManager.canDrawOverlays(app)
         val locGranted = LocationTrackingService.hasLocationPermission(app)
         val gpsEnabled = LocationTrackingService.isDeviceLocationEnabled(app)
         lastNotificationGranted = notifGranted
@@ -237,6 +241,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     else -> PermissionUiStatus.NEEDED
                 },
                 canUseFullScreenIntent = fullScreenAllowed,
+                canDrawOverlays = overlayAllowed,
                 locationPermission = when {
                     locGranted -> PermissionUiStatus.GRANTED
                     locationDeniedPermanently -> PermissionUiStatus.DENIED_PERMANENTLY
@@ -768,12 +773,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setOverlayEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.setOverlayEnabled(enabled)
+        }
+    }
+
     fun triggerTestOfferAlert() {
         OfferAlertService.startTestAlert(app)
     }
 
+    fun triggerTestOverlay() {
+        OfferAlertService.startOverlayTest(app)
+    }
+
     fun silenceActiveOfferAlert() {
         OfferAlertService.stop(app)
+        OfferOverlayManager.dismiss(app)
         NotificationHelper.clearOfferNotifications(app)
     }
 
@@ -861,5 +877,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val pendingDisconnect: Boolean,
         val pendingLogout: Boolean,
         val fcmOptedOut: Boolean,
+    )
+
+    private data class AlarmUiSnapshot(
+        val soundEnabled: Boolean,
+        val vibrationEnabled: Boolean,
+        val overlayEnabled: Boolean,
+        val isRinging: Boolean,
     )
 }

@@ -31,6 +31,7 @@ class CourierRepository(
     val fcmOptedOutFlow: Flow<Boolean> = settingsStore.fcmOptedOutFlow
     val alarmSoundEnabledFlow: Flow<Boolean> = settingsStore.alarmSoundEnabledFlow
     val strongVibrationEnabledFlow: Flow<Boolean> = settingsStore.strongVibrationEnabledFlow
+    val overlayEnabledFlow: Flow<Boolean> = settingsStore.overlayEnabledFlow
 
     private val _fcmRegisteredUpdates = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
     val fcmRegisteredUpdates: SharedFlow<Boolean> = _fcmRegisteredUpdates.asSharedFlow()
@@ -57,6 +58,10 @@ class CourierRepository(
 
     suspend fun setStrongVibrationEnabled(enabled: Boolean) {
         settingsStore.setStrongVibrationEnabled(enabled)
+    }
+
+    suspend fun setOverlayEnabled(enabled: Boolean) {
+        settingsStore.setOverlayEnabled(enabled)
     }
 
     suspend fun login(

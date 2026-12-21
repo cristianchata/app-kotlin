@@ -53,6 +53,10 @@ class AppSettingsStore(private val context: Context) {
         prefs[KEY_STRONG_VIBRATION_ENABLED] ?: true
     }
 
+    val overlayEnabledFlow: Flow<Boolean> = context.tapLinkDataStore.data.map { prefs ->
+        prefs[KEY_OVERLAY_ENABLED] ?: false
+    }
+
     suspend fun getDomain(): String = domainFlow.first()
 
     suspend fun setDomain(domain: String) {
@@ -102,6 +106,12 @@ class AppSettingsStore(private val context: Context) {
         context.tapLinkDataStore.edit { prefs -> prefs[KEY_STRONG_VIBRATION_ENABLED] = enabled }
     }
 
+    suspend fun isOverlayEnabled(): Boolean = overlayEnabledFlow.first()
+
+    suspend fun setOverlayEnabled(enabled: Boolean) {
+        context.tapLinkDataStore.edit { prefs -> prefs[KEY_OVERLAY_ENABLED] = enabled }
+    }
+
     suspend fun clearSessionFlags() {
         context.tapLinkDataStore.edit { prefs ->
             prefs[KEY_PENDING_DISCONNECT] = false
@@ -119,5 +129,6 @@ class AppSettingsStore(private val context: Context) {
         private val KEY_FCM_OPTED_OUT = booleanPreferencesKey("fcm_opted_out")
         private val KEY_ALARM_SOUND_ENABLED = booleanPreferencesKey("alarm_sound_enabled")
         private val KEY_STRONG_VIBRATION_ENABLED = booleanPreferencesKey("strong_vibration_enabled")
+        private val KEY_OVERLAY_ENABLED = booleanPreferencesKey("overlay_enabled")
     }
 }

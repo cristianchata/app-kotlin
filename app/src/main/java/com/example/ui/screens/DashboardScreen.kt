@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -100,6 +101,8 @@ fun DashboardScreen(
     canUseFullScreenIntent: Boolean,
     alarmSoundEnabled: Boolean,
     strongVibrationEnabled: Boolean,
+    overlayEnabled: Boolean,
+    canDrawOverlays: Boolean,
     isAlarmRinging: Boolean,
     locationPermission: PermissionUiStatus,
     isDeviceGpsEnabled: Boolean,
@@ -121,9 +124,12 @@ fun DashboardScreen(
     onWithdrawFcm: () -> Unit,
     onToggleAlarmSound: (Boolean) -> Unit,
     onToggleStrongVibration: (Boolean) -> Unit,
+    onToggleOverlay: (Boolean) -> Unit,
+    onOpenOverlaySettings: () -> Unit,
     onOpenFullScreenSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onTestAlert: () -> Unit,
+    onTestOverlay: () -> Unit,
     onSilenceAlert: () -> Unit,
     onRequestLocationPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
@@ -324,12 +330,17 @@ fun DashboardScreen(
                 canUseFullScreenIntent = canUseFullScreenIntent,
                 alarmSoundEnabled = alarmSoundEnabled,
                 strongVibrationEnabled = strongVibrationEnabled,
+                overlayEnabled = overlayEnabled,
+                canDrawOverlays = canDrawOverlays,
                 isAlarmRinging = isAlarmRinging,
                 onToggleAlarmSound = onToggleAlarmSound,
                 onToggleStrongVibration = onToggleStrongVibration,
+                onToggleOverlay = onToggleOverlay,
+                onOpenOverlaySettings = onOpenOverlaySettings,
                 onOpenFullScreenSettings = onOpenFullScreenSettings,
                 onOpenBatterySettings = onOpenBatterySettings,
                 onTestAlert = onTestAlert,
+                onTestOverlay = onTestOverlay,
                 onSilenceAlert = onSilenceAlert,
             )
 
@@ -853,12 +864,17 @@ private fun AlarmSettingsCard(
     canUseFullScreenIntent: Boolean,
     alarmSoundEnabled: Boolean,
     strongVibrationEnabled: Boolean,
+    overlayEnabled: Boolean,
+    canDrawOverlays: Boolean,
     isAlarmRinging: Boolean,
     onToggleAlarmSound: (Boolean) -> Unit,
     onToggleStrongVibration: (Boolean) -> Unit,
+    onToggleOverlay: (Boolean) -> Unit,
+    onOpenOverlaySettings: () -> Unit,
     onOpenFullScreenSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onTestAlert: () -> Unit,
+    onTestOverlay: () -> Unit,
     onSilenceAlert: () -> Unit,
 ) {
     val dispatchColors = LocalDispatchColors.current
@@ -902,6 +918,88 @@ private fun AlarmSettingsCard(
             onCheckedChange = onToggleStrongVibration,
             testTag = "alarm_toggle_vibration",
         )
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.alarm_overlay_section_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            AlarmToggleRow(
+                icon = Icons.Outlined.Layers,
+                label = stringResource(R.string.alarm_toggle_overlay),
+                checked = overlayEnabled,
+                onCheckedChange = onToggleOverlay,
+                testTag = "alarm_toggle_overlay",
+            )
+
+            if (overlayEnabled) {
+                StatusPill(
+                    text = stringResource(
+                        if (canDrawOverlays) R.string.alarm_overlay_status_ready
+                        else R.string.alarm_overlay_status_permission,
+                    ),
+                    containerColor = if (canDrawOverlays) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        dispatchColors.pendingContainer
+                    },
+                    contentColor = if (canDrawOverlays) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        dispatchColors.onPendingContainer
+                    },
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.alarm_overlay_disclosure),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+            )
+
+            if (overlayEnabled && !canDrawOverlays) {
+                Button(
+                    onClick = onOpenOverlaySettings,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = dispatchColors.pending,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("alarm_overlay_permission_button"),
+                ) {
+                    Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
+                    SpacerW(8.dp)
+                    Text(stringResource(R.string.alarm_action_allow_overlay))
+                }
+            }
+
+            if (overlayEnabled && canDrawOverlays) {
+                OutlinedButton(
+                    onClick = onTestOverlay,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("alarm_test_overlay_button"),
+                ) {
+                    Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
+                    SpacerW(8.dp)
+                    Text(stringResource(R.string.alarm_action_test_overlay))
+                }
+                Text(
+                    text = stringResource(R.string.alarm_overlay_test_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                )
+            }
+        }
 
         if (!canUseFullScreenIntent) {
             Button(

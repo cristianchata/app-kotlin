@@ -1,13 +1,17 @@
 package com.example.push
 
+import android.app.KeyguardManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -17,6 +21,7 @@ import android.os.VibratorManager
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.TapLinkApp
+import com.example.data.util.DomainValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,11 +48,54 @@ class OfferAlertService : Service() {
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var countdownJob: Job? = null
+    private var unlockReceiverRegistered = false
+    private var pendingUnlockAlert: OfferAlert? = null
+
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_USER_PRESENT) return
+            val alert = pendingUnlockAlert ?: return
+            val remaining = _remainingSeconds.value
+            if (!_isRinging.value || remaining <= 0) return
+            if (!OfferOverlayManager.canDrawOverlays(this@OfferAlertService)) return
+            showOverlayForAlert(alert = alert, isTest = _isTestMode.value, remainingSeconds = remaining)
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopAlertAndSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_START_OVERLAY_TEST -> {
+                if (!OfferOverlayManager.canDrawOverlays(this)) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                val alert = OfferAlert(
+                    viajeId = "0",
+                    eventoId = "overlay_test",
+                    title = getString(R.string.offer_overlay_test_title),
+                    body = getString(R.string.offer_overlay_test_body),
+                )
+                if (!startForegroundCompat(alert, isTest = true)) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                stopAudioAndVibration()
+                unregisterUnlockReceiver()
+                _activeOffer.value = alert
+                _isTestMode.value = true
+                _isRinging.value = true
+                _remainingSeconds.value = OVERLAY_TEST_DURATION_SECONDS
+
+                showOverlayForAlert(
+                    alert = alert,
+                    isTest = true,
+                    remainingSeconds = OVERLAY_TEST_DURATION_SECONDS,
+                )
+                startCountdown(OVERLAY_TEST_DURATION_SECONDS)
                 return START_NOT_STICKY
             }
             ACTION_START_ALERT, ACTION_START_TEST_ALERT -> {
@@ -73,26 +121,32 @@ class OfferAlertService : Service() {
                 _isRinging.value = true
                 _remainingSeconds.value = durationSeconds
 
-                // Start looping audio & continuous vibration based on user preferences
+                val lockedOrScreenOff = isDeviceLockedOrScreenOff()
+
+                // Start looping audio, vibration, and optional floating pop-up based on preferences
                 serviceScope.launch {
                     val app = applicationContext as? TapLinkApp
                     val soundEnabled = app?.container?.settingsStore?.isAlarmSoundEnabled() ?: true
                     val vibrationEnabled = app?.container?.settingsStore?.isStrongVibrationEnabled() ?: true
+                    val overlayEnabled = app?.container?.settingsStore?.isOverlayEnabled() ?: false
+                    val canOverlay = overlayEnabled && OfferOverlayManager.canDrawOverlays(this@OfferAlertService)
+
                     stopAudioAndVibration()
                     if (soundEnabled) startLoopingRingtone()
                     if (vibrationEnabled) startContinuousVibration()
-                }
 
-                // Launch full-screen activity directly when screen is interactive / allowed
-                runCatching {
-                    startActivity(
-                        OfferAlertActivity.createIntent(
-                            context = this,
-                            alert = alert,
-                            isTest = isTest,
-                            openWebImmediately = false,
-                        ),
-                    )
+                    if (canOverlay && !isTest) {
+                        pendingUnlockAlert = alert
+                        registerUnlockReceiver()
+                        if (!lockedOrScreenOff) {
+                            showOverlayForAlert(alert = alert, isTest = false, remainingSeconds = durationSeconds)
+                        } else {
+                            launchFullScreenActivity(alert, isTest = false)
+                        }
+                    } else {
+                        unregisterUnlockReceiver()
+                        launchFullScreenActivity(alert, isTest = isTest)
+                    }
                 }
 
                 startCountdown(durationSeconds)
@@ -135,11 +189,87 @@ class OfferAlertService : Service() {
             var remaining = seconds
             while (remaining > 0) {
                 _remainingSeconds.value = remaining
+                OfferOverlayManager.updateCountdown(this@OfferAlertService, remaining)
                 delay(1_000L)
                 remaining--
             }
             stopAlertAndSelf()
         }
+    }
+
+    private fun showOverlayForAlert(alert: OfferAlert, isTest: Boolean, remainingSeconds: Int) {
+        OfferOverlayManager.show(
+            context = this,
+            alert = alert,
+            isTest = isTest,
+            remainingSeconds = remainingSeconds,
+            onOpenWeb = { openOfferFromOverlay(alert) },
+            onSilence = { stopAlertAndSelf() },
+        )
+    }
+
+    private fun openOfferFromOverlay(alert: OfferAlert) {
+        OfferEventTracker.dismissActiveAlert()
+        stopAlertResources()
+        NotificationHelper.clearOfferNotifications(this)
+        serviceScope.launch {
+            val app = applicationContext as? TapLinkApp
+            val domain = app?.container?.repository?.getDomain()
+            val safeUrl = domain?.let {
+                DomainValidator.buildSafeOfferUrl(
+                    domain = it,
+                    type = DomainValidator.OFFER_EVENT_TYPE,
+                    viajeId = alert.viajeId,
+                )
+            }
+            if (safeUrl != null) {
+                val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).apply {
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { startActivity(browserIntent) }
+            }
+            stopAlertAndSelf()
+        }
+    }
+
+    private fun launchFullScreenActivity(alert: OfferAlert, isTest: Boolean) {
+        runCatching {
+            startActivity(
+                OfferAlertActivity.createIntent(
+                    context = this,
+                    alert = alert,
+                    isTest = isTest,
+                    openWebImmediately = false,
+                ),
+            )
+        }
+    }
+
+    private fun isDeviceLockedOrScreenOff(): Boolean {
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return keyguard.isKeyguardLocked || !powerManager.isInteractive
+    }
+
+    private fun registerUnlockReceiver() {
+        if (unlockReceiverRegistered) return
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                unlockReceiver,
+                IntentFilter(Intent.ACTION_USER_PRESENT),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            unlockReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterUnlockReceiver() {
+        if (!unlockReceiverRegistered) return
+        runCatching { unregisterReceiver(unlockReceiver) }
+        unlockReceiverRegistered = false
+        pendingUnlockAlert = null
     }
 
     private fun startLoopingRingtone() {
@@ -260,6 +390,8 @@ class OfferAlertService : Service() {
     private fun stopAlertResources() {
         countdownJob?.cancel()
         countdownJob = null
+        unregisterUnlockReceiver()
+        OfferOverlayManager.dismiss(this)
         stopAudioAndVibration()
         releaseWakeLock()
         _isRinging.value = false
@@ -283,6 +415,7 @@ class OfferAlertService : Service() {
     companion object {
         const val ACTION_START_ALERT = "com.example.push.ACTION_START_ALERT"
         const val ACTION_START_TEST_ALERT = "com.example.push.ACTION_START_TEST_ALERT"
+        const val ACTION_START_OVERLAY_TEST = "com.example.push.ACTION_START_OVERLAY_TEST"
         const val ACTION_STOP = "com.example.push.ACTION_STOP"
 
         private const val EXTRA_VIAJE_ID = "extra_viaje_id"
@@ -292,6 +425,7 @@ class OfferAlertService : Service() {
 
         private const val OFFER_DURATION_SECONDS = 45
         private const val TEST_DURATION_SECONDS = 5
+        private const val OVERLAY_TEST_DURATION_SECONDS = 8
 
         private val _isRinging = MutableStateFlow(false)
         val isRinging: StateFlow<Boolean> = _isRinging.asStateFlow()
@@ -338,7 +472,21 @@ class OfferAlertService : Service() {
             }
         }
 
+        fun startOverlayTest(context: Context) {
+            val intent = Intent(context, OfferAlertService::class.java).apply {
+                action = ACTION_START_OVERLAY_TEST
+            }
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    ContextCompat.startForegroundService(context, intent)
+                } else {
+                    context.startService(intent)
+                }
+            }
+        }
+
         fun stop(context: Context) {
+            OfferOverlayManager.dismiss(context)
             val intent = Intent(context, OfferAlertService::class.java).apply {
                 action = ACTION_STOP
             }

@@ -59,6 +59,8 @@ data class MainUiState(
     val canUseFullScreenIntent: Boolean = true,
     val alarmSoundEnabled: Boolean = true,
     val strongVibrationEnabled: Boolean = true,
+    val overlayEnabled: Boolean = false,
+    val canDrawOverlays: Boolean = false,
     val isAlarmRinging: Boolean = false,
     val locationPermission: PermissionUiStatus = PermissionUiStatus.NEEDED,
     val isDeviceGpsEnabled: Boolean = true,
