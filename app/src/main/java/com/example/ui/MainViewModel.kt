@@ -32,9 +32,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val connectivityManager =
         application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
+    private val initialFcmDiagnostic = FcmTokenProvider.getDiagnostic(application)
     private val _uiState = MutableStateFlow(
         MainUiState(
-            isFirebaseConfigured = FcmTokenProvider.isFirebaseConfigured(application),
+            isFirebaseConfigured = initialFcmDiagnostic.isFirebaseConfigured,
+            fcmProjectId = initialFcmDiagnostic.projectId,
+            isPlayServicesAvailable = initialFcmDiagnostic.isPlayServicesAvailable,
+            fcmErrorReason = initialFcmDiagnostic.lastErrorReason,
         ),
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -117,10 +121,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { current ->
                     val s = current.screen
                     if (s is ScreenState.LoggedIn) {
-                        current.copy(screen = s.copy(session = s.session.copy(fcmRegistered = registered)))
+                        current.copy(
+                            fcmErrorReason = null,
+                            screen = s.copy(session = s.session.copy(fcmRegistered = registered)),
+                        )
                     } else {
                         current
                     }
+                }
+            }
+        }
+        viewModelScope.launch {
+            repo.lastFcmFetchError.collect { reason ->
+                if (reason != null) {
+                    _uiState.update { it.copy(fcmErrorReason = reason) }
                 }
             }
         }
@@ -189,6 +203,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val gpsEnabled = LocationTrackingService.isDeviceLocationEnabled(app)
         lastNotificationGranted = notifGranted
 
+        val fcmDiagnostic = FcmTokenProvider.getDiagnostic(app)
         _uiState.update { current ->
             current.copy(
                 notificationPermission = when {
@@ -202,7 +217,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     else -> PermissionUiStatus.NEEDED
                 },
                 isDeviceGpsEnabled = gpsEnabled,
-                isFirebaseConfigured = FcmTokenProvider.isFirebaseConfigured(app),
+                isFirebaseConfigured = fcmDiagnostic.isFirebaseConfigured,
+                fcmProjectId = fcmDiagnostic.projectId,
+                isPlayServicesAvailable = fcmDiagnostic.isPlayServicesAvailable,
+                fcmErrorReason = fcmDiagnostic.lastErrorReason ?: repo.lastFcmFetchError.value,
             )
         }
 
@@ -531,17 +549,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val result = repo.enableAndRegisterFcm(app)
             if (result == null) {
                 val prev = _uiState.value.screen as? ScreenState.LoggedIn ?: return@launch
-                val configured = FcmTokenProvider.isFirebaseConfigured(app)
+                val diagnostic = FcmTokenProvider.getDiagnostic(app)
+                val reason = repo.lastFcmFetchError.value ?: diagnostic.lastErrorReason
+                val baseMessage = app.getString(
+                    if (diagnostic.isFirebaseConfigured) R.string.notif_status_token_fetch_failed
+                    else R.string.notif_status_token_missing,
+                )
+                val fullMessage = if (!reason.isNullOrBlank()) "$baseMessage ($reason)" else baseMessage
                 _uiState.update {
                     it.copy(
+                        isFirebaseConfigured = diagnostic.isFirebaseConfigured,
+                        fcmProjectId = diagnostic.projectId,
+                        isPlayServicesAvailable = diagnostic.isPlayServicesAvailable,
+                        fcmErrorReason = reason,
                         screen = prev.copy(isUpdatingFcm = false),
                         banner = if (!silent) {
                             FeedbackBanner(
-                                app.getString(
-                                    if (configured) R.string.notif_status_token_fetch_failed
-                                    else R.string.notif_status_token_missing,
-                                ),
-                                if (configured) BannerTone.WARNING else BannerTone.INFO,
+                                fullMessage,
+                                if (diagnostic.isFirebaseConfigured) BannerTone.WARNING else BannerTone.INFO,
                             )
                         } else {
                             it.banner

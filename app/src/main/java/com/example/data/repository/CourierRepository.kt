@@ -33,6 +33,9 @@ class CourierRepository(
     private val _fcmRegisteredUpdates = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
     val fcmRegisteredUpdates: SharedFlow<Boolean> = _fcmRegisteredUpdates.asSharedFlow()
 
+    private val _lastFcmFetchError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val lastFcmFetchError: kotlinx.coroutines.flow.StateFlow<String?> = _lastFcmFetchError
+
     fun hasSavedToken(): Boolean = !tokenStore.readToken().isNullOrBlank()
 
     suspend fun getDomain(): String = settingsStore.getDomain()
@@ -222,10 +225,16 @@ class CourierRepository(
     private suspend fun resolveOrFetchFcmToken(context: Context): String? {
         return when (val fetched = FcmTokenProvider.fetchToken(context)) {
             is FcmTokenResult.Available -> {
+                _lastFcmFetchError.value = null
                 settingsStore.setCachedFcmToken(fetched.token)
                 fetched.token
             }
-            FcmTokenResult.FirebaseNotConfigured, FcmTokenResult.Unavailable -> {
+            is FcmTokenResult.FirebaseNotConfigured -> {
+                _lastFcmFetchError.value = fetched.reason
+                settingsStore.getCachedFcmToken()
+            }
+            is FcmTokenResult.Unavailable -> {
+                _lastFcmFetchError.value = fetched.reason
                 settingsStore.getCachedFcmToken()
             }
         }

@@ -218,6 +218,8 @@ private fun TapLinkRoot(
                         state = screen,
                         domain = uiState.domain,
                         isFirebaseConfigured = uiState.isFirebaseConfigured,
+                        fcmProjectId = uiState.fcmProjectId,
+                        fcmErrorReason = uiState.fcmErrorReason,
                         notificationPermission = uiState.notificationPermission,
                         locationPermission = uiState.locationPermission,
                         isDeviceGpsEnabled = uiState.isDeviceGpsEnabled,

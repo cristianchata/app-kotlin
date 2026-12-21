@@ -88,6 +88,8 @@ fun DashboardScreen(
     state: ScreenState.LoggedIn,
     domain: String,
     isFirebaseConfigured: Boolean,
+    fcmProjectId: String?,
+    fcmErrorReason: String?,
     notificationPermission: PermissionUiStatus,
     locationPermission: PermissionUiStatus,
     isDeviceGpsEnabled: Boolean,
@@ -290,6 +292,8 @@ fun DashboardScreen(
                 permission = notificationPermission,
                 fcmRegistered = state.session.fcmRegistered,
                 isFirebaseConfigured = isFirebaseConfigured,
+                fcmProjectId = fcmProjectId,
+                fcmErrorReason = fcmErrorReason,
                 hasCachedToken = hasCachedFcmToken,
                 fcmOptedOut = fcmOptedOut,
                 isUpdating = state.isUpdatingFcm,
@@ -670,6 +674,8 @@ private fun NotificationsPermissionCard(
     permission: PermissionUiStatus,
     fcmRegistered: Boolean,
     isFirebaseConfigured: Boolean,
+    fcmProjectId: String?,
+    fcmErrorReason: String?,
     hasCachedToken: Boolean,
     fcmOptedOut: Boolean,
     isUpdating: Boolean,
@@ -728,6 +734,21 @@ private fun NotificationsPermissionCard(
         pillContentColor = pillFg,
         rationale = stringResource(R.string.notif_why),
     ) {
+        if (isFirebaseConfigured && !fcmProjectId.isNullOrBlank()) {
+            Text(
+                text = "Firebase: $fcmProjectId",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (!fcmRegistered && !fcmErrorReason.isNullOrBlank()) {
+            Text(
+                text = fcmErrorReason,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("notif_diagnostic_error"),
+            )
+        }
         when {
             permission == PermissionUiStatus.NEEDED -> {
                 Button(
