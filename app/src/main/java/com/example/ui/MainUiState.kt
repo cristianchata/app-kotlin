@@ -61,6 +61,7 @@ data class MainUiState(
     val strongVibrationEnabled: Boolean = true,
     val overlayEnabled: Boolean = false,
     val canDrawOverlays: Boolean = false,
+    val lastAlertDiagnostic: String? = null,
     val isAlarmRinging: Boolean = false,
     val locationPermission: PermissionUiStatus = PermissionUiStatus.NEEDED,
     val isDeviceGpsEnabled: Boolean = true,

@@ -103,6 +103,7 @@ fun DashboardScreen(
     strongVibrationEnabled: Boolean,
     overlayEnabled: Boolean,
     canDrawOverlays: Boolean,
+    lastAlertDiagnostic: String?,
     isAlarmRinging: Boolean,
     locationPermission: PermissionUiStatus,
     isDeviceGpsEnabled: Boolean,
@@ -332,6 +333,7 @@ fun DashboardScreen(
                 strongVibrationEnabled = strongVibrationEnabled,
                 overlayEnabled = overlayEnabled,
                 canDrawOverlays = canDrawOverlays,
+                lastAlertDiagnostic = lastAlertDiagnostic,
                 isAlarmRinging = isAlarmRinging,
                 onToggleAlarmSound = onToggleAlarmSound,
                 onToggleStrongVibration = onToggleStrongVibration,
@@ -866,6 +868,7 @@ private fun AlarmSettingsCard(
     strongVibrationEnabled: Boolean,
     overlayEnabled: Boolean,
     canDrawOverlays: Boolean,
+    lastAlertDiagnostic: String?,
     isAlarmRinging: Boolean,
     onToggleAlarmSound: (Boolean) -> Unit,
     onToggleStrongVibration: (Boolean) -> Unit,
@@ -1077,6 +1080,30 @@ private fun AlarmSettingsCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
         )
+
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("alarm_diagnostic_box"),
+        ) {
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.alarm_diagnostic_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = lastAlertDiagnostic ?: stringResource(R.string.alarm_diagnostic_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
     }
 }
 

@@ -2,10 +2,12 @@ package com.example.push
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -21,19 +23,31 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.R
+import com.example.TapLinkApp
+import com.example.data.util.DomainValidator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Manages the optional floating pop-up card displayed over other apps and right after unlocking
  * the device while an offer alert is active. Strictly gated by [Settings.canDrawOverlays] and
  * the user's explicit opt-in preference.
+ *
+ * Works both alongside [OfferAlertService] and in standalone fallback mode when Android blocks
+ * starting a foreground media-playback service from the background.
  */
 object OfferOverlayManager {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private var overlayView: View? = null
     private var countdownView: TextView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var currentContext: Context? = null
+    private var autoDismissRunnable: Runnable? = null
 
     fun canDrawOverlays(context: Context): Boolean {
         return Settings.canDrawOverlays(context)
@@ -44,13 +58,17 @@ object OfferOverlayManager {
         alert: OfferAlert,
         isTest: Boolean,
         remainingSeconds: Int,
+        autoDismissSeconds: Int? = null,
         onOpenWeb: () -> Unit,
         onSilence: () -> Unit,
-    ): Boolean {
+        onAttachResult: ((attached: Boolean, errorDetail: String?) -> Unit)? = null,
+    ) {
         val appContext = context.applicationContext
-        if (!canDrawOverlays(appContext)) return false
+        if (!canDrawOverlays(appContext)) {
+            onAttachResult?.invoke(false, "Sin permiso de superposición")
+            return
+        }
 
-        var attached = false
         val runnable = Runnable {
             dismissInternal()
             val windowManager = appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -66,21 +84,80 @@ object OfferOverlayManager {
                 onSilence = onSilence,
             )
 
-            attached = runCatching {
+            val result = runCatching {
                 windowManager.addView(view, params)
                 overlayView = view
                 layoutParams = params
                 currentContext = appContext
-            }.isSuccess
+            }
+
+            if (result.isSuccess) {
+                if (autoDismissSeconds != null && autoDismissSeconds > 0) {
+                    scheduleAutoDismiss(appContext, autoDismissSeconds)
+                }
+                onAttachResult?.invoke(true, null)
+            } else {
+                val err = result.exceptionOrNull()
+                val detail = "${err?.javaClass?.simpleName ?: "Error"}: ${err?.message ?: "addView rechazado"}"
+                countdownView = null
+                onAttachResult?.invoke(false, detail)
+            }
         }
 
         if (Looper.myLooper() == Looper.getMainLooper()) {
             runnable.run()
         } else {
             mainHandler.post(runnable)
-            attached = true
         }
-        return attached
+    }
+
+    /**
+     * Displays a self-contained floating offer pop-up without requiring [OfferAlertService] to
+     * be running. Used when Android 12+ restricts launching a foreground service from background.
+     */
+    fun showStandaloneFallback(
+        context: Context,
+        alert: OfferAlert,
+        durationSeconds: Int = 45,
+        onAttachResult: ((attached: Boolean, errorDetail: String?) -> Unit)? = null,
+    ) {
+        val appContext = context.applicationContext
+        show(
+            context = appContext,
+            alert = alert,
+            isTest = false,
+            remainingSeconds = durationSeconds,
+            autoDismissSeconds = durationSeconds,
+            onOpenWeb = {
+                dismiss(appContext)
+                OfferEventTracker.dismissActiveAlert()
+                NotificationHelper.clearOfferNotifications(appContext)
+                openSafeOfferUrl(appContext, alert.viajeId)
+            },
+            onSilence = {
+                dismiss(appContext)
+                NotificationHelper.clearOfferNotifications(appContext)
+            },
+            onAttachResult = onAttachResult,
+        )
+    }
+
+    fun openSafeOfferUrl(context: Context, viajeId: String) {
+        val appContext = context.applicationContext
+        ioScope.launch {
+            val app = appContext as? TapLinkApp ?: return@launch
+            val domain = app.container.repository.getDomain()
+            val safeUrl = DomainValidator.buildSafeOfferUrl(
+                domain = domain,
+                type = DomainValidator.OFFER_EVENT_TYPE,
+                viajeId = viajeId,
+            ) ?: return@launch
+            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { appContext.startActivity(browserIntent) }
+        }
     }
 
     fun updateCountdown(context: Context, remainingSeconds: Int) {
@@ -104,7 +181,32 @@ object OfferOverlayManager {
         }
     }
 
+    private fun scheduleAutoDismiss(appContext: Context, durationSeconds: Int) {
+        autoDismissRunnable?.let { mainHandler.removeCallbacks(it) }
+        var remaining = durationSeconds
+        val tick = object : Runnable {
+            override fun run() {
+                if (overlayView == null) return
+                remaining--
+                if (remaining <= 0) {
+                    dismissInternal()
+                    return
+                }
+                countdownView?.let { tv ->
+                    tv.visibility = View.VISIBLE
+                    tv.text = appContext.getString(R.string.offer_countdown_label, remaining)
+                }
+                mainHandler.postDelayed(this, 1_000L)
+            }
+        }
+        autoDismissRunnable = tick
+        mainHandler.postDelayed(tick, 1_000L)
+    }
+
     private fun dismissInternal() {
+        autoDismissRunnable?.let { mainHandler.removeCallbacks(it) }
+        autoDismissRunnable = null
+
         val view = overlayView ?: return
         val ctx = currentContext
         if (ctx != null) {
@@ -132,12 +234,10 @@ object OfferOverlayManager {
         val maxCardWidth = dp(context, 440)
         val targetWidth = (screenWidth - horizontalPaddingPx * 2).coerceAtMost(maxCardWidth)
 
-        @Suppress("DEPRECATION")
         val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 
         return WindowManager.LayoutParams(
             targetWidth,
@@ -281,7 +381,7 @@ object OfferOverlayManager {
         )
         card.addView(headerRow)
 
-        // Allow vertical dragging from the top handle & header area
+        // Allow vertical dragging from the top handle area
         var initialY = 0
         var initialTouchY = 0f
         val dragListener = View.OnTouchListener { _, event ->

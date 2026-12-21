@@ -124,15 +124,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 repo.alarmSoundEnabledFlow,
                 repo.strongVibrationEnabledFlow,
                 repo.overlayEnabledFlow,
+                repo.lastAlertDiagnosticFlow,
                 OfferAlertService.isRinging,
-            ) { soundEnabled, vibrationEnabled, overlayEnabled, isRinging ->
-                AlarmUiSnapshot(soundEnabled, vibrationEnabled, overlayEnabled, isRinging)
+            ) { soundEnabled, vibrationEnabled, overlayEnabled, diagnostic, isRinging ->
+                AlarmUiSnapshot(soundEnabled, vibrationEnabled, overlayEnabled, diagnostic, isRinging)
             }.collect { snap ->
                 _uiState.update { current ->
                     current.copy(
                         alarmSoundEnabled = snap.soundEnabled,
                         strongVibrationEnabled = snap.vibrationEnabled,
                         overlayEnabled = snap.overlayEnabled,
+                        lastAlertDiagnostic = snap.diagnostic,
                         isAlarmRinging = snap.isRinging,
                     )
                 }
@@ -883,6 +885,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val soundEnabled: Boolean,
         val vibrationEnabled: Boolean,
         val overlayEnabled: Boolean,
+        val diagnostic: String?,
         val isRinging: Boolean,
     )
 }

@@ -11,7 +11,6 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -21,7 +20,6 @@ import android.os.VibratorManager
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.TapLinkApp
-import com.example.data.util.DomainValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,6 +30,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Foreground service that plays a loud looping ringtone and strong repeating vibration pattern
@@ -112,6 +113,34 @@ class OfferAlertService : Service() {
                 val durationSeconds = if (isTest) TEST_DURATION_SECONDS else OFFER_DURATION_SECONDS
 
                 if (!startForegroundCompat(alert, isTest)) {
+                    // Android 12+ may restrict starting a mediaPlayback FGS from background.
+                    // Use an independent scope so stopSelf() does not cancel showing the floating pop-up.
+                    if (!isTest) {
+                        val appCtx = applicationContext
+                        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                            val app = appCtx as? TapLinkApp
+                            val settings = app?.container?.settingsStore
+                            val overlayEnabled = settings?.isOverlayEnabled() ?: false
+                            val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+                            if (overlayEnabled && OfferOverlayManager.canDrawOverlays(appCtx)) {
+                                OfferOverlayManager.showStandaloneFallback(
+                                    context = appCtx,
+                                    alert = alert,
+                                    durationSeconds = OFFER_DURATION_SECONDS,
+                                    onAttachResult = { attached, err ->
+                                        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                                            settings?.setLastAlertDiagnostic(
+                                                if (attached) "$ts · Oferta #${alert.viajeId} mostrada en pop-up (respaldo sin FGS)"
+                                                else "$ts · Error pop-up respaldo: $err",
+                                            )
+                                        }
+                                    },
+                                )
+                            } else {
+                                settings?.setLastAlertDiagnostic("$ts · FGS bloqueado al recibir oferta #${alert.viajeId}")
+                            }
+                        }
+                    }
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -135,13 +164,15 @@ class OfferAlertService : Service() {
                     if (soundEnabled) startLoopingRingtone()
                     if (vibrationEnabled) startContinuousVibration()
 
-                    if (canOverlay && !isTest) {
-                        pendingUnlockAlert = alert
-                        registerUnlockReceiver()
+                    if (canOverlay) {
+                        if (!isTest) {
+                            pendingUnlockAlert = alert
+                            registerUnlockReceiver()
+                        }
                         if (!lockedOrScreenOff) {
-                            showOverlayForAlert(alert = alert, isTest = false, remainingSeconds = durationSeconds)
+                            showOverlayForAlert(alert = alert, isTest = isTest, remainingSeconds = durationSeconds)
                         } else {
-                            launchFullScreenActivity(alert, isTest = false)
+                            launchFullScreenActivity(alert, isTest = isTest)
                         }
                     } else {
                         unregisterUnlockReceiver()
@@ -205,32 +236,31 @@ class OfferAlertService : Service() {
             remainingSeconds = remainingSeconds,
             onOpenWeb = { openOfferFromOverlay(alert) },
             onSilence = { stopAlertAndSelf() },
+            onAttachResult = { attached, err ->
+                if (attached) {
+                    val kind = if (isTest) "prueba" else "oferta #${alert.viajeId}"
+                    saveDiagnostic("Pop-up mostrado correctamente ($kind)")
+                } else {
+                    saveDiagnostic("No se pudo mostrar pop-up: $err")
+                }
+            },
         )
+    }
+
+    private fun saveDiagnostic(text: String) {
+        val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+        serviceScope.launch {
+            val app = applicationContext as? TapLinkApp ?: return@launch
+            app.container.settingsStore.setLastAlertDiagnostic("$ts · $text")
+        }
     }
 
     private fun openOfferFromOverlay(alert: OfferAlert) {
         OfferEventTracker.dismissActiveAlert()
         stopAlertResources()
         NotificationHelper.clearOfferNotifications(this)
-        serviceScope.launch {
-            val app = applicationContext as? TapLinkApp
-            val domain = app?.container?.repository?.getDomain()
-            val safeUrl = domain?.let {
-                DomainValidator.buildSafeOfferUrl(
-                    domain = it,
-                    type = DomainValidator.OFFER_EVENT_TYPE,
-                    viajeId = alert.viajeId,
-                )
-            }
-            if (safeUrl != null) {
-                val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).apply {
-                    addCategory(Intent.CATEGORY_BROWSABLE)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                runCatching { startActivity(browserIntent) }
-            }
-            stopAlertAndSelf()
-        }
+        OfferOverlayManager.openSafeOfferUrl(this, alert.viajeId)
+        stopAlertAndSelf()
     }
 
     private fun launchFullScreenActivity(alert: OfferAlert, isTest: Boolean) {
@@ -439,7 +469,7 @@ class OfferAlertService : Service() {
         private val _isTestMode = MutableStateFlow(false)
         val isTestMode: StateFlow<Boolean> = _isTestMode.asStateFlow()
 
-        fun startOfferAlert(context: Context, alert: OfferAlert) {
+        fun startOfferAlert(context: Context, alert: OfferAlert): Boolean {
             val intent = Intent(context, OfferAlertService::class.java).apply {
                 action = ACTION_START_ALERT
                 putExtra(EXTRA_VIAJE_ID, alert.viajeId)
@@ -447,16 +477,13 @@ class OfferAlertService : Service() {
                 putExtra(EXTRA_TITLE, alert.title)
                 putExtra(EXTRA_BODY, alert.body)
             }
-            val started = runCatching {
+            return runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     ContextCompat.startForegroundService(context, intent)
                 } else {
                     context.startService(intent)
                 }
             }.isSuccess
-            if (!started) {
-                NotificationHelper.showOfferNotification(context, alert)
-            }
         }
 
         fun startTestAlert(context: Context) {

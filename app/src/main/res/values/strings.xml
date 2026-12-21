@@ -150,6 +150,8 @@
     <string name="offer_overlay_test_body">Así verás las ofertas al usar otra app o desbloquear el celular. Puedes arrastrar esta tarjeta.</string>
     <string name="offer_overlay_close_test">Cerrar prueba</string>
     <string name="offer_overlay_close_cd">Cerrar y silenciar pop-up</string>
+    <string name="alarm_diagnostic_label">Diagnóstico del último aviso</string>
+    <string name="alarm_diagnostic_empty">Sin avisos procesados aún. Si llega una notificación del servidor y esto no cambia, el servidor envió un mensaje \"notification\" en lugar de \"data-only\".</string>
 
     <!-- Server Dialog -->
     <string name="server_dialog_title">Dominio de reparto</string>

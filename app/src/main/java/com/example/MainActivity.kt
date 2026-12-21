@@ -258,6 +258,7 @@ private fun TapLinkRoot(
                         strongVibrationEnabled = uiState.strongVibrationEnabled,
                         overlayEnabled = uiState.overlayEnabled,
                         canDrawOverlays = uiState.canDrawOverlays,
+                        lastAlertDiagnostic = uiState.lastAlertDiagnostic,
                         isAlarmRinging = uiState.isAlarmRinging,
                         locationPermission = uiState.locationPermission,
                         isDeviceGpsEnabled = uiState.isDeviceGpsEnabled,

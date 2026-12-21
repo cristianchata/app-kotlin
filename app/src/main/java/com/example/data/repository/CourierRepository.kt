@@ -32,6 +32,7 @@ class CourierRepository(
     val alarmSoundEnabledFlow: Flow<Boolean> = settingsStore.alarmSoundEnabledFlow
     val strongVibrationEnabledFlow: Flow<Boolean> = settingsStore.strongVibrationEnabledFlow
     val overlayEnabledFlow: Flow<Boolean> = settingsStore.overlayEnabledFlow
+    val lastAlertDiagnosticFlow: Flow<String?> = settingsStore.lastAlertDiagnosticFlow
 
     private val _fcmRegisteredUpdates = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
     val fcmRegisteredUpdates: SharedFlow<Boolean> = _fcmRegisteredUpdates.asSharedFlow()

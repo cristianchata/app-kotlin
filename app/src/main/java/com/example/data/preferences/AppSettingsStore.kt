@@ -57,6 +57,10 @@ class AppSettingsStore(private val context: Context) {
         prefs[KEY_OVERLAY_ENABLED] ?: false
     }
 
+    val lastAlertDiagnosticFlow: Flow<String?> = context.tapLinkDataStore.data.map { prefs ->
+        prefs[KEY_LAST_ALERT_DIAGNOSTIC]?.takeIf { it.isNotBlank() }
+    }
+
     suspend fun getDomain(): String = domainFlow.first()
 
     suspend fun setDomain(domain: String) {
@@ -112,6 +116,14 @@ class AppSettingsStore(private val context: Context) {
         context.tapLinkDataStore.edit { prefs -> prefs[KEY_OVERLAY_ENABLED] = enabled }
     }
 
+    suspend fun setLastAlertDiagnostic(message: String?) {
+        context.tapLinkDataStore.edit { prefs ->
+            val clean = message?.trim()?.take(240)
+            if (clean.isNullOrEmpty()) prefs.remove(KEY_LAST_ALERT_DIAGNOSTIC)
+            else prefs[KEY_LAST_ALERT_DIAGNOSTIC] = clean
+        }
+    }
+
     suspend fun clearSessionFlags() {
         context.tapLinkDataStore.edit { prefs ->
             prefs[KEY_PENDING_DISCONNECT] = false
@@ -130,5 +142,6 @@ class AppSettingsStore(private val context: Context) {
         private val KEY_ALARM_SOUND_ENABLED = booleanPreferencesKey("alarm_sound_enabled")
         private val KEY_STRONG_VIBRATION_ENABLED = booleanPreferencesKey("strong_vibration_enabled")
         private val KEY_OVERLAY_ENABLED = booleanPreferencesKey("overlay_enabled")
+        private val KEY_LAST_ALERT_DIAGNOSTIC = stringPreferencesKey("last_alert_diagnostic")
     }
 }
