@@ -29,6 +29,8 @@ class CourierRepository(
     val pendingDisconnectFlow: Flow<Boolean> = settingsStore.pendingDisconnectFlow
     val pendingLogoutFlow: Flow<Boolean> = settingsStore.pendingLogoutFlow
     val fcmOptedOutFlow: Flow<Boolean> = settingsStore.fcmOptedOutFlow
+    val alarmSoundEnabledFlow: Flow<Boolean> = settingsStore.alarmSoundEnabledFlow
+    val strongVibrationEnabledFlow: Flow<Boolean> = settingsStore.strongVibrationEnabledFlow
 
     private val _fcmRegisteredUpdates = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
     val fcmRegisteredUpdates: SharedFlow<Boolean> = _fcmRegisteredUpdates.asSharedFlow()
@@ -47,6 +49,14 @@ class CourierRepository(
             clearLocalSessionOnly()
             settingsStore.setDomain(newDomain)
         }
+    }
+
+    suspend fun setAlarmSoundEnabled(enabled: Boolean) {
+        settingsStore.setAlarmSoundEnabled(enabled)
+    }
+
+    suspend fun setStrongVibrationEnabled(enabled: Boolean) {
+        settingsStore.setStrongVibrationEnabled(enabled)
     }
 
     suspend fun login(

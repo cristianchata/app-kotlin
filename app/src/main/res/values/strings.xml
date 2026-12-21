@@ -2,8 +2,8 @@
     <string name="app_name">TapLink Reparto</string>
 
     <!-- Notification Channels -->
-    <string name="channel_offers_name">Ofertas de viaje</string>
-    <string name="channel_offers_desc">Alertas cuando hay un nuevo viaje disponible para aceptar en la web.</string>
+    <string name="channel_offers_name">Alertas de ofertas (alarma)</string>
+    <string name="channel_offers_desc">Tono largo de llamada, vibración intensa y aviso en pantalla cuando hay un viaje disponible.</string>
     <string name="channel_location_name">Ubicación en turno</string>
     <string name="channel_location_desc">Indica que la app está enviando tu posición GPS privada mientras estás conectado.</string>
     <string name="location_service_title">Compartiendo ubicación</string>
@@ -11,6 +11,14 @@
     <string name="location_service_stop">Detener GPS</string>
     <string name="offer_default_title">Viaje disponible</string>
     <string name="offer_default_body">Toca para revisar la oferta y aceptarla en la web.</string>
+    <string name="offer_action_open_web">Ver oferta en la web</string>
+    <string name="offer_action_silence">Silenciar</string>
+    <string name="offer_action_dismiss">Silenciar y cerrar</string>
+    <string name="offer_countdown_label">Alarma activa · %1$d s</string>
+    <string name="offer_manual_note">Aceptarás el viaje manualmente en el navegador.</string>
+    <string name="offer_test_badge">PRUEBA LOCAL DE ALERTA</string>
+    <string name="offer_test_title">Así sonará una oferta real</string>
+    <string name="offer_test_body">Esta es una prueba de tono, vibración y pantalla encendida. No corresponde a un viaje real.</string>
 
     <!-- Login Screen -->
     <string name="login_badge">CUENTA DE REPARTO</string>
@@ -117,6 +125,18 @@
     <string name="loc_last_coords">%1$.5f, %2$.5f</string>
     <string name="loc_not_sent_yet">Aún sin envíos en este turno</string>
     <string name="loc_privacy_note">No se envía historial ni se comparte con clientes desde la app.</string>
+
+    <!-- Alarm & Lock-Screen Card -->
+    <string name="alarm_card_title">Alarma y pantalla bloqueada</string>
+    <string name="alarm_card_why">Cuando llegue una oferta sonará un tono largo con vibración intensa y se encenderá la pantalla para que no pierdas viajes.</string>
+    <string name="alarm_status_ready">Pantalla completa activa</string>
+    <string name="alarm_status_limited">Sin permiso de pantalla completa (Android 14+)</string>
+    <string name="alarm_toggle_sound">Tono largo de llamada (45 s)</string>
+    <string name="alarm_toggle_vibration">Vibración intensa continua</string>
+    <string name="alarm_action_allow_fullscreen">Permitir pantalla completa</string>
+    <string name="alarm_action_battery">Batería sin restricciones</string>
+    <string name="alarm_action_test">Probar alerta (5 s)</string>
+    <string name="alarm_battery_note">En Xiaomi, Samsung o Motorola, pon la batería de esta app en \"Sin restricciones\" para recibir alertas con la pantalla apagada.</string>
 
     <!-- Server Dialog -->
     <string name="server_dialog_title">Dominio de reparto</string>

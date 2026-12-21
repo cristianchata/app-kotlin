@@ -42,6 +42,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.data.util.DomainValidator
+import com.example.push.NotificationHelper
+import com.example.push.OfferAlertService
 import com.example.push.OfferEventTracker
 import com.example.ui.MainViewModel
 import com.example.ui.ScreenState
@@ -88,6 +90,8 @@ class MainActivity : ComponentActivity() {
         val (viajeId, _) = parsed
         OfferEventTracker.clearOfferExtras(intent)
         OfferEventTracker.dismissActiveAlert()
+        OfferAlertService.stop(this)
+        NotificationHelper.clearOfferNotifications(this)
 
         lifecycleScope.launch {
             val app = application as TapLinkApp
@@ -123,6 +127,24 @@ class MainActivity : ComponentActivity() {
     fun openDeviceLocationSettings() {
         val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
         runCatching { startActivity(intent) }
+    }
+
+    fun openFullScreenIntentSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                data = Uri.fromParts("package", packageName, null)
+            }
+            val opened = runCatching { startActivity(intent) }.isSuccess
+            if (!opened) openAppSettings()
+        } else {
+            openAppSettings()
+        }
+    }
+
+    fun openBatteryOptimizationSettings() {
+        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        val opened = runCatching { startActivity(intent) }.isSuccess
+        if (!opened) openAppSettings()
     }
 
     fun isNotificationPermanentlyDenied(): Boolean {
@@ -221,6 +243,10 @@ private fun TapLinkRoot(
                         fcmProjectId = uiState.fcmProjectId,
                         fcmErrorReason = uiState.fcmErrorReason,
                         notificationPermission = uiState.notificationPermission,
+                        canUseFullScreenIntent = uiState.canUseFullScreenIntent,
+                        alarmSoundEnabled = uiState.alarmSoundEnabled,
+                        strongVibrationEnabled = uiState.strongVibrationEnabled,
+                        isAlarmRinging = uiState.isAlarmRinging,
                         locationPermission = uiState.locationPermission,
                         isDeviceGpsEnabled = uiState.isDeviceGpsEnabled,
                         fcmOptedOut = uiState.fcmOptedOut,
@@ -248,6 +274,12 @@ private fun TapLinkRoot(
                         },
                         onRegisterFcm = { viewModel.syncFcmRegistration(silent = false) },
                         onWithdrawFcm = { viewModel.withdrawFcmRegistration() },
+                        onToggleAlarmSound = { enabled -> viewModel.setAlarmSoundEnabled(enabled) },
+                        onToggleStrongVibration = { enabled -> viewModel.setStrongVibrationEnabled(enabled) },
+                        onOpenFullScreenSettings = { activity.openFullScreenIntentSettings() },
+                        onOpenBatterySettings = { activity.openBatteryOptimizationSettings() },
+                        onTestAlert = { viewModel.triggerTestOfferAlert() },
+                        onSilenceAlert = { viewModel.silenceActiveOfferAlert() },
                         onRequestLocationPermission = {
                             locationLauncher.launch(
                                 arrayOf(

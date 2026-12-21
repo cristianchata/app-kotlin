@@ -26,14 +26,20 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.RingVolume
+import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -91,6 +97,10 @@ fun DashboardScreen(
     fcmProjectId: String?,
     fcmErrorReason: String?,
     notificationPermission: PermissionUiStatus,
+    canUseFullScreenIntent: Boolean,
+    alarmSoundEnabled: Boolean,
+    strongVibrationEnabled: Boolean,
+    isAlarmRinging: Boolean,
     locationPermission: PermissionUiStatus,
     isDeviceGpsEnabled: Boolean,
     fcmOptedOut: Boolean,
@@ -109,6 +119,12 @@ fun DashboardScreen(
     onRequestNotificationPermission: () -> Unit,
     onRegisterFcm: () -> Unit,
     onWithdrawFcm: () -> Unit,
+    onToggleAlarmSound: (Boolean) -> Unit,
+    onToggleStrongVibration: (Boolean) -> Unit,
+    onOpenFullScreenSettings: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+    onTestAlert: () -> Unit,
+    onSilenceAlert: () -> Unit,
     onRequestLocationPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onOpenDeviceLocationSettings: () -> Unit,
@@ -303,7 +319,21 @@ fun DashboardScreen(
                 onOpenSettings = onOpenAppSettings,
             )
 
-            // Independent Card 2: Private GPS Location
+            // Independent Card 2: Alarm & Lock-Screen Alerts
+            AlarmSettingsCard(
+                canUseFullScreenIntent = canUseFullScreenIntent,
+                alarmSoundEnabled = alarmSoundEnabled,
+                strongVibrationEnabled = strongVibrationEnabled,
+                isAlarmRinging = isAlarmRinging,
+                onToggleAlarmSound = onToggleAlarmSound,
+                onToggleStrongVibration = onToggleStrongVibration,
+                onOpenFullScreenSettings = onOpenFullScreenSettings,
+                onOpenBatterySettings = onOpenBatterySettings,
+                onTestAlert = onTestAlert,
+                onSilenceAlert = onSilenceAlert,
+            )
+
+            // Independent Card 3: Private GPS Location
             LocationPermissionCard(
                 permission = locationPermission,
                 isConnected = isConnected,
@@ -815,6 +845,177 @@ private fun NotificationsPermissionCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AlarmSettingsCard(
+    canUseFullScreenIntent: Boolean,
+    alarmSoundEnabled: Boolean,
+    strongVibrationEnabled: Boolean,
+    isAlarmRinging: Boolean,
+    onToggleAlarmSound: (Boolean) -> Unit,
+    onToggleStrongVibration: (Boolean) -> Unit,
+    onOpenFullScreenSettings: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+    onTestAlert: () -> Unit,
+    onSilenceAlert: () -> Unit,
+) {
+    val dispatchColors = LocalDispatchColors.current
+    val statusText = stringResource(
+        if (canUseFullScreenIntent) R.string.alarm_status_ready else R.string.alarm_status_limited,
+    )
+    val pillBg = if (canUseFullScreenIntent) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        dispatchColors.pendingContainer
+    }
+    val pillFg = if (canUseFullScreenIntent) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        dispatchColors.onPendingContainer
+    }
+
+    PermissionCardContainer(
+        icon = Icons.Filled.RingVolume,
+        iconTint = if (canUseFullScreenIntent) MaterialTheme.colorScheme.primary else dispatchColors.pending,
+        title = stringResource(R.string.alarm_card_title),
+        statusText = statusText,
+        pillContainerColor = pillBg,
+        pillContentColor = pillFg,
+        rationale = stringResource(R.string.alarm_card_why),
+    ) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        AlarmToggleRow(
+            icon = if (alarmSoundEnabled) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
+            label = stringResource(R.string.alarm_toggle_sound),
+            checked = alarmSoundEnabled,
+            onCheckedChange = onToggleAlarmSound,
+            testTag = "alarm_toggle_sound",
+        )
+
+        AlarmToggleRow(
+            icon = Icons.Outlined.Vibration,
+            label = stringResource(R.string.alarm_toggle_vibration),
+            checked = strongVibrationEnabled,
+            onCheckedChange = onToggleStrongVibration,
+            testTag = "alarm_toggle_vibration",
+        )
+
+        if (!canUseFullScreenIntent) {
+            Button(
+                onClick = onOpenFullScreenSettings,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = dispatchColors.pending,
+                    contentColor = Color.White,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("alarm_fullscreen_button"),
+            ) {
+                Icon(Icons.Outlined.Fullscreen, contentDescription = null, modifier = Modifier.size(18.dp))
+                SpacerW(8.dp)
+                Text(stringResource(R.string.alarm_action_allow_fullscreen))
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Button(
+                onClick = if (isAlarmRinging) onSilenceAlert else onTestAlert,
+                shape = RoundedCornerShape(12.dp),
+                colors = if (isAlarmRinging) {
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    )
+                } else {
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    )
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("alarm_test_button"),
+            ) {
+                Icon(
+                    imageVector = if (isAlarmRinging) Icons.Outlined.VolumeOff else Icons.Filled.RingVolume,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                SpacerW(6.dp)
+                Text(
+                    text = stringResource(
+                        if (isAlarmRinging) R.string.offer_action_silence else R.string.alarm_action_test,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        OutlinedButton(
+            onClick = onOpenBatterySettings,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("alarm_battery_button"),
+        ) {
+            Icon(Icons.Outlined.BatteryChargingFull, contentDescription = null, modifier = Modifier.size(18.dp))
+            SpacerW(8.dp)
+            Text(stringResource(R.string.alarm_action_battery))
+        }
+
+        Text(
+            text = stringResource(R.string.alarm_battery_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+        )
+    }
+}
+
+@Composable
+private fun AlarmToggleRow(
+    icon: ImageVector,
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(testTag),
+        )
     }
 }
 

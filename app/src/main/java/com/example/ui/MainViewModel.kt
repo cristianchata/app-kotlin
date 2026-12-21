@@ -17,6 +17,7 @@ import com.example.location.LocationTrackingPhase
 import com.example.location.LocationTrackingService
 import com.example.push.FcmTokenProvider
 import com.example.push.NotificationHelper
+import com.example.push.OfferAlertService
 import com.example.push.OfferEventTracker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +60,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         refreshPermissionAndHardwareSnapshot(notificationDeniedPermanently = false, locationDeniedPermanently = false)
         observeRepositoryStreams()
+        observeAlarmState()
         observeFcmRegistrationUpdates()
         observeLocationBus()
         observeOfferAlerts()
@@ -115,6 +117,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun observeAlarmState() {
+        viewModelScope.launch {
+            combine(
+                repo.alarmSoundEnabledFlow,
+                repo.strongVibrationEnabledFlow,
+                OfferAlertService.isRinging,
+            ) { soundEnabled, vibrationEnabled, isRinging ->
+                Triple(soundEnabled, vibrationEnabled, isRinging)
+            }.collect { (soundEnabled, vibrationEnabled, isRinging) ->
+                _uiState.update { current ->
+                    current.copy(
+                        alarmSoundEnabled = soundEnabled,
+                        strongVibrationEnabled = vibrationEnabled,
+                        isAlarmRinging = isRinging,
+                    )
+                }
+            }
+        }
+    }
+
     private fun observeFcmRegistrationUpdates() {
         viewModelScope.launch {
             repo.fcmRegisteredUpdates.collect { registered ->
@@ -155,6 +177,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(locationTracking = snapshot) }
                 when (snapshot.phase) {
                     LocationTrackingPhase.CONFLICT_DISCONNECTED -> {
+                        OfferAlertService.stop(app)
+                        NotificationHelper.clearOfferNotifications(app)
                         _uiState.update { current ->
                             val s = current.screen
                             if (s is ScreenState.LoggedIn && s.session.connected) {
@@ -199,6 +223,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         locationDeniedPermanently: Boolean,
     ) {
         val notifGranted = NotificationHelper.hasNotificationPermission(app)
+        val fullScreenAllowed = NotificationHelper.canUseFullScreenIntent(app)
         val locGranted = LocationTrackingService.hasLocationPermission(app)
         val gpsEnabled = LocationTrackingService.isDeviceLocationEnabled(app)
         lastNotificationGranted = notifGranted
@@ -211,6 +236,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     notificationDeniedPermanently -> PermissionUiStatus.DENIED_PERMANENTLY
                     else -> PermissionUiStatus.NEEDED
                 },
+                canUseFullScreenIntent = fullScreenAllowed,
                 locationPermission = when {
                     locGranted -> PermissionUiStatus.GRANTED
                     locationDeniedPermanently -> PermissionUiStatus.DENIED_PERMANENTLY
@@ -432,6 +458,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // Stop GPS and discard active alerts immediately upon requesting disconnect
         if (!targetConnected) {
             LocationTrackingService.stop(app)
+            OfferAlertService.stop(app)
             OfferEventTracker.dismissActiveAlert()
             NotificationHelper.clearOfferNotifications(app)
         }
@@ -640,6 +667,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         // Stop GPS and clear local notifications right away
         LocationTrackingService.stop(app)
+        OfferAlertService.stop(app)
         OfferEventTracker.clearAll()
         NotificationHelper.clearOfferNotifications(app)
 
@@ -677,6 +705,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearLocalSessionOnly() {
         LocationTrackingService.stop(app)
+        OfferAlertService.stop(app)
         NotificationHelper.clearOfferNotifications(app)
         viewModelScope.launch {
             repo.clearLocalSessionOnly()
@@ -705,6 +734,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val changed = repo.getDomain() != normalized
             if (changed) {
                 LocationTrackingService.stop(app)
+                OfferAlertService.stop(app)
                 NotificationHelper.clearOfferNotifications(app)
                 repo.changeDomain(normalized)
                 _uiState.update {
@@ -721,7 +751,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissOfferAlert() {
+        OfferAlertService.stop(app)
+        NotificationHelper.clearOfferNotifications(app)
         OfferEventTracker.dismissActiveAlert()
+    }
+
+    fun setAlarmSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.setAlarmSoundEnabled(enabled)
+        }
+    }
+
+    fun setStrongVibrationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.setStrongVibrationEnabled(enabled)
+        }
+    }
+
+    fun triggerTestOfferAlert() {
+        OfferAlertService.startTestAlert(app)
+    }
+
+    fun silenceActiveOfferAlert() {
+        OfferAlertService.stop(app)
+        NotificationHelper.clearOfferNotifications(app)
     }
 
     fun dismissBanner() {
@@ -748,6 +801,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             LocationTrackingService.stop(app)
             if (!connected) {
+                OfferAlertService.stop(app)
                 OfferEventTracker.dismissActiveAlert()
                 NotificationHelper.clearOfferNotifications(app)
             }
@@ -756,6 +810,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun forceReturnToLogin(message: String) {
         LocationTrackingService.stop(app)
+        OfferAlertService.stop(app)
         NotificationHelper.clearOfferNotifications(app)
         _uiState.update {
             it.copy(

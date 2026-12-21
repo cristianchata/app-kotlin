@@ -45,6 +45,14 @@ class AppSettingsStore(private val context: Context) {
         prefs[KEY_FCM_OPTED_OUT] ?: false
     }
 
+    val alarmSoundEnabledFlow: Flow<Boolean> = context.tapLinkDataStore.data.map { prefs ->
+        prefs[KEY_ALARM_SOUND_ENABLED] ?: true
+    }
+
+    val strongVibrationEnabledFlow: Flow<Boolean> = context.tapLinkDataStore.data.map { prefs ->
+        prefs[KEY_STRONG_VIBRATION_ENABLED] ?: true
+    }
+
     suspend fun getDomain(): String = domainFlow.first()
 
     suspend fun setDomain(domain: String) {
@@ -82,6 +90,18 @@ class AppSettingsStore(private val context: Context) {
 
     suspend fun isFcmOptedOut(): Boolean = fcmOptedOutFlow.first()
 
+    suspend fun isAlarmSoundEnabled(): Boolean = alarmSoundEnabledFlow.first()
+
+    suspend fun setAlarmSoundEnabled(enabled: Boolean) {
+        context.tapLinkDataStore.edit { prefs -> prefs[KEY_ALARM_SOUND_ENABLED] = enabled }
+    }
+
+    suspend fun isStrongVibrationEnabled(): Boolean = strongVibrationEnabledFlow.first()
+
+    suspend fun setStrongVibrationEnabled(enabled: Boolean) {
+        context.tapLinkDataStore.edit { prefs -> prefs[KEY_STRONG_VIBRATION_ENABLED] = enabled }
+    }
+
     suspend fun clearSessionFlags() {
         context.tapLinkDataStore.edit { prefs ->
             prefs[KEY_PENDING_DISCONNECT] = false
@@ -97,5 +117,7 @@ class AppSettingsStore(private val context: Context) {
         private val KEY_PENDING_LOGOUT = booleanPreferencesKey("pending_logout")
         private val KEY_LAST_CONNECTED = booleanPreferencesKey("last_connected_state")
         private val KEY_FCM_OPTED_OUT = booleanPreferencesKey("fcm_opted_out")
+        private val KEY_ALARM_SOUND_ENABLED = booleanPreferencesKey("alarm_sound_enabled")
+        private val KEY_STRONG_VIBRATION_ENABLED = booleanPreferencesKey("strong_vibration_enabled")
     }
 }

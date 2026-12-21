@@ -51,16 +51,25 @@ class TapLinkMessagingService : FirebaseMessagingService() {
                 return@launch
             }
 
+            val title = message.notification?.title
+                ?.takeIf { it.isNotBlank() }
+                ?: data["title"]?.takeIf { it.isNotBlank() }
+                ?: getString(com.example.R.string.offer_default_title)
+            val body = message.notification?.body
+                ?.takeIf { it.isNotBlank() }
+                ?: data["body"]?.takeIf { it.isNotBlank() }
+                ?: getString(com.example.R.string.offer_default_body)
+
             val alert = OfferAlert(
                 viajeId = viajeId!!.trim(),
                 eventoId = eventoId.trim(),
-                title = message.notification?.title ?: getString(com.example.R.string.offer_default_title),
-                body = message.notification?.body ?: getString(com.example.R.string.offer_default_body),
+                title = title,
+                body = body,
             )
 
-            // Emit in-app banner for foreground sessions and post a clickable system notification
+            // Emit in-app banner for foreground sessions and trigger loud alarm + full-screen alert
             OfferEventTracker.emitForegroundAlert(alert)
-            NotificationHelper.showOfferNotification(applicationContext, alert)
+            OfferAlertService.startOfferAlert(applicationContext, alert)
         }
     }
 }
