@@ -39,7 +39,10 @@
             android:value="taplink_offers_alarm_v2" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_notification_pin" />
+            android:resource="@drawable/ic_notification_bolt" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/offer_notification_accent" />
 
         <activity
             android:name=".MainActivity"
@@ -76,6 +79,10 @@
             android:name=".push.OfferAlertService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name=".push.OfferNotificationActionReceiver"
+            android:exported="false" />
 
         <service
             android:name=".location.LocationTrackingService"

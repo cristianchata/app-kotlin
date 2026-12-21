@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Deep emerald outer halo -->
+    <path
+        android:fillColor="#064E3B"
+        android:pathData="M48,4a44,44 0,1 0,0 88a44,44 0,1 0,0 -88z" />
+    <!-- Glowing amber ring -->
+    <path
+        android:fillColor="#F59E0B"
+        android:fillAlpha="0.32"
+        android:pathData="M48,10a38,38 0,1 0,0 76a38,38 0,1 0,0 -76z" />
+    <!-- Solid vivid amber core -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M48,16a32,32 0,1 0,0 64a32,32 0,1 0,0 -64z" />
+    <!-- Bold lightning bolt symbol -->
+    <path
+        android:fillColor="#1A1200"
+        android:pathData="M53.5,24L32,52h14.5l-4,20L64,44H49.5L53.5,24z" />
+    <!-- Small bright spark accents -->
+    <path
+        android:fillColor="#FEF3C7"
+        android:pathData="M67,29m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+    <path
+        android:fillColor="#FEF3C7"
+        android:fillAlpha="0.85"
+        android:pathData="M29,65m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+</vector>

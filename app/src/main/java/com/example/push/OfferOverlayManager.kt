@@ -20,8 +20,10 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.TapLinkApp
 import com.example.data.util.DomainValidator
@@ -402,27 +404,62 @@ object OfferOverlayManager {
         }
         dragHandleContainer.setOnTouchListener(dragListener)
 
-        // Title & body
+        // Hero content row: vivid lightning badge + title & body
+        val contentRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(context, 10), 0, dp(context, 12))
+        }
+
+        val badgeIcon = ImageView(context).apply {
+            setImageResource(R.drawable.ic_offer_alert_badge)
+            contentDescription = context.getString(R.string.offer_default_title)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        val iconLp = LinearLayout.LayoutParams(dp(context, 54), dp(context, 54)).apply {
+            marginEnd = dp(context, 14)
+        }
+        contentRow.addView(badgeIcon, iconLp)
+
+        val textColumn = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
         val titleText = TextView(context).apply {
             text = alert.title.ifBlank { context.getString(R.string.offer_default_title) }
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             typeface = Typeface.DEFAULT_BOLD
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(context, 8), 0, dp(context, 4))
         }
-        card.addView(titleText)
+        textColumn.addView(titleText)
 
         val bodyText = TextView(context).apply {
             text = alert.body.ifBlank { context.getString(R.string.offer_default_body) }
             setTextColor(bodyColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             maxLines = 3
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, 0, 0, dp(context, 14))
+            setPadding(0, dp(context, 3), 0, 0)
         }
-        card.addView(bodyText)
+        textColumn.addView(bodyText)
+
+        if (!isTest) {
+            val manualHint = TextView(context).apply {
+                text = context.getString(R.string.offer_manual_note)
+                setTextColor(Color.parseColor("#9EB0A6"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                setPadding(0, dp(context, 4), 0, 0)
+            }
+            textColumn.addView(manualHint)
+        }
+
+        contentRow.addView(
+            textColumn,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        card.addView(contentRow)
 
         // Action buttons row (48dp+ min height)
         val actionsRow = LinearLayout(context).apply {
@@ -440,13 +477,20 @@ object OfferOverlayManager {
                 minHeight = dp(context, 48)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(context, 12).toFloat()
+                    cornerRadius = dp(context, 14).toFloat()
                     setColor(amber)
                 }
-                setPadding(dp(context, 12), 0, dp(context, 12), 0)
+                ContextCompat.getDrawable(context, R.drawable.ic_action_accept_web)?.mutate()?.let { icon ->
+                    icon.setTint(darkText)
+                    val iconSize = dp(context, 18)
+                    icon.setBounds(0, 0, iconSize, iconSize)
+                    setCompoundDrawablesRelative(icon, null, null, null)
+                    compoundDrawablePadding = dp(context, 6)
+                }
+                setPadding(dp(context, 14), 0, dp(context, 14), 0)
                 setOnClickListener { onOpenWeb() }
             }
-            val openLp = LinearLayout.LayoutParams(0, dp(context, 48), 1.35f).apply {
+            val openLp = LinearLayout.LayoutParams(0, dp(context, 48), 1.45f).apply {
                 marginEnd = dp(context, 8)
             }
             actionsRow.addView(openButton, openLp)

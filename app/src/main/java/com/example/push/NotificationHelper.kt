@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
@@ -27,6 +29,9 @@ object NotificationHelper {
     private const val OFFER_TAG = "taplink_offer"
 
     private val OFFER_VIBRATION_PATTERN = longArrayOf(0L, 600L, 250L, 600L, 250L, 900L)
+
+    @Volatile
+    private var cachedBadgeBitmap: Bitmap? = null
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -50,6 +55,7 @@ object NotificationHelper {
             enableVibration(true)
             vibrationPattern = OFFER_VIBRATION_PATTERN
             enableLights(true)
+            lightColor = ContextCompat.getColor(context, R.color.offer_notification_accent)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setShowBadge(true)
             setSound(ringtoneUri, audioAttributes)
@@ -92,8 +98,9 @@ object NotificationHelper {
     }
 
     /**
-     * Builds a high-priority lock-screen-visible call-style notification with a full-screen intent
-     * targeting [OfferAlertActivity], an explicit "Ver oferta en la web" button, and a "Silenciar" button.
+     * Builds a bold, colorized high-priority notification with a vivid lightning badge,
+     * full-screen intent targeting [OfferAlertActivity], primary "Revisar y aceptar" button
+     * (opens the safe HTTPS web offer), and "Silenciar" button.
      */
     fun buildOfferAlarmNotification(
         context: Context,
@@ -102,36 +109,43 @@ object NotificationHelper {
     ): Notification {
         createChannels(context)
 
-        val fullScreenIntent = OfferAlertActivity.createIntent(
+        val fullScreenPendingIntent = buildOfferActivityPendingIntent(
             context = context,
+            requestCode = OFFER_ALARM_NOTIFICATION_ID,
             alert = alert,
             isTest = isTest,
             openWebImmediately = false,
         )
-        val fullScreenPendingIntent = PendingIntent.getActivity(
-            context,
-            OFFER_ALARM_NOTIFICATION_ID,
-            fullScreenIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        val silencePendingIntent = buildSilencePendingIntent(
+            context = context,
+            requestCode = OFFER_ALARM_NOTIFICATION_ID + 1,
         )
 
-        val silenceIntent = Intent(context, OfferAlertService::class.java).apply {
-            action = OfferAlertService.ACTION_STOP
+        val title = alert.title.ifBlank { context.getString(R.string.offer_default_title) }
+        val body = alert.body.ifBlank { context.getString(R.string.offer_default_body) }
+        val expandedBody = if (isTest) {
+            body
+        } else {
+            "$body\n${context.getString(R.string.offer_manual_note)}"
         }
-        val silencePendingIntent = PendingIntent.getService(
-            context,
-            OFFER_ALARM_NOTIFICATION_ID + 1,
-            silenceIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val subText = if (isTest) {
+            context.getString(R.string.offer_notif_test_subtext)
+        } else {
+            context.getString(R.string.offer_notif_subtext, alert.viajeId)
+        }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_OFFERS)
-            .setSmallIcon(R.drawable.ic_notification_pin)
-            .setContentTitle(alert.title.ifBlank { context.getString(R.string.offer_default_title) })
-            .setContentText(alert.body.ifBlank { context.getString(R.string.offer_default_body) })
+            .setSmallIcon(R.drawable.ic_notification_bolt)
+            .setColor(ContextCompat.getColor(context, R.color.offer_notification_bg))
+            .setColorized(true)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setSubText(subText)
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText(alert.body.ifBlank { context.getString(R.string.offer_default_body) }),
+                    .setBigContentTitle(title)
+                    .bigText(expandedBody)
+                    .setSummaryText(subText),
             )
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -143,65 +157,103 @@ object NotificationHelper {
             .setContentIntent(fullScreenPendingIntent)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setDeleteIntent(silencePendingIntent)
-            .addAction(0, context.getString(R.string.offer_action_silence), silencePendingIntent)
+
+        renderLargeBadgeBitmap(context)?.let { builder.setLargeIcon(it) }
 
         if (!isTest) {
-            val openWebIntent = OfferAlertActivity.createIntent(
+            val acceptPendingIntent = buildOfferActivityPendingIntent(
                 context = context,
+                requestCode = OFFER_ALARM_NOTIFICATION_ID + 2,
                 alert = alert,
                 isTest = false,
                 openWebImmediately = true,
             )
-            val openWebPendingIntent = PendingIntent.getActivity(
-                context,
-                OFFER_ALARM_NOTIFICATION_ID + 2,
-                openWebIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            builder.addAction(
+                R.drawable.ic_action_accept_web,
+                context.getString(R.string.offer_action_open_web),
+                acceptPendingIntent,
             )
-            builder.addAction(0, context.getString(R.string.offer_action_open_web), openWebPendingIntent)
         }
+
+        builder.addAction(
+            R.drawable.ic_action_silence,
+            context.getString(R.string.offer_action_silence),
+            silencePendingIntent,
+        )
 
         return builder.build()
     }
 
     /**
-     * Fallback high-priority notification with sound & full-screen intent when starting the
-     * foreground [OfferAlertService] is restricted by the OS.
+     * Fallback high-priority notification with vivid badge, sound, vibration, full-screen intent,
+     * and prominent "Revisar y aceptar" / "Silenciar" action buttons when starting the foreground
+     * [OfferAlertService] is restricted by the OS.
      */
     fun showOfferNotification(context: Context, alert: OfferAlert) {
         if (!hasNotificationPermission(context)) return
         createChannels(context)
 
-        val fullScreenIntent = OfferAlertActivity.createIntent(
+        val notificationId = offerNotificationId(alert.viajeId)
+        val openAlertPendingIntent = buildOfferActivityPendingIntent(
             context = context,
+            requestCode = notificationId,
             alert = alert,
             isTest = false,
             openWebImmediately = false,
         )
-        val notificationId = offerNotificationId(alert.viajeId)
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            notificationId,
-            fullScreenIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        val acceptPendingIntent = buildOfferActivityPendingIntent(
+            context = context,
+            requestCode = notificationId + 1,
+            alert = alert,
+            isTest = false,
+            openWebImmediately = true,
+        )
+        val silencePendingIntent = buildSilencePendingIntent(
+            context = context,
+            requestCode = notificationId + 2,
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_OFFERS)
-            .setSmallIcon(R.drawable.ic_notification_pin)
-            .setContentTitle(alert.title.ifBlank { context.getString(R.string.offer_default_title) })
-            .setContentText(alert.body.ifBlank { context.getString(R.string.offer_default_body) })
+        val title = alert.title.ifBlank { context.getString(R.string.offer_default_title) }
+        val body = alert.body.ifBlank { context.getString(R.string.offer_default_body) }
+        val subText = context.getString(R.string.offer_notif_subtext, alert.viajeId)
+        val expandedBody = "$body\n${context.getString(R.string.offer_manual_note)}"
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_OFFERS)
+            .setSmallIcon(R.drawable.ic_notification_bolt)
+            .setColor(ContextCompat.getColor(context, R.color.offer_notification_accent))
+            .setContentTitle(title)
+            .setContentText(body)
+            .setSubText(subText)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(title)
+                    .bigText(expandedBody)
+                    .setSummaryText(subText),
+            )
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSound(resolveAlertRingtoneUri())
             .setVibrate(OFFER_VIBRATION_PATTERN)
+            .setLights(ContextCompat.getColor(context, R.color.offer_notification_accent), 600, 600)
             .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .setFullScreenIntent(pendingIntent, true)
-            .build()
+            .setContentIntent(openAlertPendingIntent)
+            .setFullScreenIntent(openAlertPendingIntent, true)
+            .addAction(
+                R.drawable.ic_action_accept_web,
+                context.getString(R.string.offer_action_open_web),
+                acceptPendingIntent,
+            )
+            .addAction(
+                R.drawable.ic_action_silence,
+                context.getString(R.string.offer_action_silence),
+                silencePendingIntent,
+            )
+
+        renderLargeBadgeBitmap(context)?.let { builder.setLargeIcon(it) }
 
         runCatching {
-            NotificationManagerCompat.from(context).notify(OFFER_TAG, notificationId, notification)
+            NotificationManagerCompat.from(context).notify(OFFER_TAG, notificationId, builder.build())
         }
     }
 
@@ -250,6 +302,54 @@ object NotificationHelper {
             .setContentIntent(openPendingIntent)
             .addAction(0, context.getString(R.string.location_service_stop), stopPendingIntent)
             .build()
+    }
+
+    private fun buildOfferActivityPendingIntent(
+        context: Context,
+        requestCode: Int,
+        alert: OfferAlert,
+        isTest: Boolean,
+        openWebImmediately: Boolean,
+    ): PendingIntent {
+        val intent = OfferAlertActivity.createIntent(
+            context = context,
+            alert = alert,
+            isTest = isTest,
+            openWebImmediately = openWebImmediately,
+        )
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun buildSilencePendingIntent(context: Context, requestCode: Int): PendingIntent {
+        val silenceIntent = Intent(context, OfferNotificationActionReceiver::class.java).apply {
+            action = OfferNotificationActionReceiver.ACTION_SILENCE_OFFER
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            silenceIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun renderLargeBadgeBitmap(context: Context): Bitmap? {
+        cachedBadgeBitmap?.let { return it }
+        return runCatching {
+            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_offer_alert_badge)
+                ?: return null
+            val sizePx = 192
+            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, sizePx, sizePx)
+            drawable.draw(canvas)
+            cachedBadgeBitmap = bitmap
+            bitmap
+        }.getOrNull()
     }
 
     private fun offerNotificationId(viajeId: String): Int {

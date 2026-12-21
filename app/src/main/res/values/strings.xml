@@ -11,10 +11,12 @@
     <string name="location_service_stop">Detener GPS</string>
     <string name="offer_default_title">Viaje disponible</string>
     <string name="offer_default_body">Toca para revisar la oferta y aceptarla en la web.</string>
-    <string name="offer_action_open_web">Ver oferta en la web</string>
+    <string name="offer_action_open_web">Revisar y aceptar</string>
     <string name="offer_action_silence">Silenciar</string>
     <string name="offer_action_dismiss">Silenciar y cerrar</string>
     <string name="offer_countdown_label">Alarma activa · %1$d s</string>
+    <string name="offer_notif_subtext">Oferta #%1$s · Aceptación en web</string>
+    <string name="offer_notif_test_subtext">Prueba local de alerta</string>
     <string name="offer_manual_note">Aceptarás el viaje manualmente en el navegador.</string>
     <string name="offer_test_badge">PRUEBA LOCAL DE ALERTA</string>
     <string name="offer_test_title">Así sonará una oferta real</string>
@@ -88,7 +90,7 @@
 
     <!-- Offer Alert Banner -->
     <string name="offer_banner_label">OFERTA DE VIAJE #%1$s</string>
-    <string name="offer_banner_action">Ver en la web</string>
+    <string name="offer_banner_action">Revisar y aceptar</string>
     <string name="offer_banner_dismiss">Descartar aviso</string>
 
     <!-- Notifications Card -->
